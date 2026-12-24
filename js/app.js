@@ -1,0 +1,666 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  BALLOON_COLORS,
+  BALLOON_PRESETS,
+  createBalloonMaterial,
+  createBalloonSegmentMesh,
+  createBalloonLoopMesh,
+  buildInteractiveBalloonChain
+} from './balloons.js';
+import { initMascotDrag } from './mascot.js';
+
+// ============================================================================
+// 全域狀態管理
+// ============================================================================
+const state = {
+  mode: 'preset', // 'preset' | 'custom'
+  activePresetId: 'dog',
+  currentStepIndex: 0,
+  isPlaying: false,
+  playTimer: null,
+  selectedColor: '#ff3b82',
+  selectedMaterial: 'latex', // 'latex' | 'metallic' | 'crystal'
+  wireframe: false,
+  autoRotate: false,
+  // 自由創作：互動式長條氣球鏈
+  chainSegments: [
+    { length: 5.2, radius: 0.25, pitch: 0, yaw: 0, roll: 0 }
+  ],
+  activeSegIndex: 0,
+  twistPercent: 50,
+  clickableMeshes: []
+};
+
+// ============================================================================
+// Three.js 場景初始化
+// ============================================================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(
+  45,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  100
+);
+camera.position.set(0.4, 2.3, 6.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 1.2, 0);
+controls.minDistance = 2.2;
+controls.maxDistance = 14;
+
+// 三點式專業工作室燈光
+const ambientLight = new THREE.AmbientLight('#dbeafe', 0.85);
+scene.add(ambientLight);
+
+const keyLight = new THREE.DirectionalLight('#ffffff', 2.2);
+keyLight.position.set(4, 7, 5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.width = 1024;
+keyLight.shadow.mapSize.height = 1024;
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 20;
+keyLight.shadow.bias = -0.001;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight('#38bdf8', 1.1);
+rimLight.position.set(-5, 4, -4);
+scene.add(rimLight);
+
+const fillLight = new THREE.PointLight('#ff4d8d', 0.9, 14);
+fillLight.position.set(3, 1.5, -3);
+scene.add(fillLight);
+
+// 工作室圓形展示台與柔和陰影接收面
+const stageGroup = new THREE.Group();
+const stageGeo = new THREE.CylinderGeometry(3.4, 3.6, 0.14, 64);
+const stageMat = new THREE.MeshStandardMaterial({
+  color: '#1e243b',
+  roughness: 0.55,
+  metalness: 0.25
+});
+const stageMesh = new THREE.Mesh(stageGeo, stageMat);
+stageMesh.position.y = -0.62;
+stageMesh.receiveShadow = true;
+stageGroup.add(stageMesh);
+
+const gridHelper = new THREE.PolarGridHelper(3.35, 12, 6, 64, 0x38bdf8, 0x334155);
+gridHelper.position.y = -0.54;
+gridHelper.material.opacity = 0.26;
+gridHelper.material.transparent = true;
+stageGroup.add(gridHelper);
+scene.add(stageGroup);
+
+// 氣球模型根節點
+const balloonRoot = new THREE.Group();
+scene.add(balloonRoot);
+
+// 動畫彈性縮放目標值
+let targetBounceScale = 1;
+
+// ============================================================================
+// 渲染氣球模型
+// ============================================================================
+function clearBalloonRoot() {
+  while (balloonRoot.children.length > 0) {
+    const child = balloonRoot.children[0];
+    balloonRoot.remove(child);
+  }
+}
+
+function renderCurrentScene(animateBounce = true) {
+  clearBalloonRoot();
+  const baseMat = createBalloonMaterial(state.selectedColor, state.selectedMaterial, state.wireframe);
+
+  if (state.mode === 'preset') {
+    const preset = BALLOON_PRESETS.find((p) => p.id === state.activePresetId) || BALLOON_PRESETS[0];
+    const step = preset.steps[state.currentStepIndex] || preset.steps[preset.steps.length - 1];
+
+    step.segments.forEach((seg, idx) => {
+      const segMat = seg.colorOverride
+        ? createBalloonMaterial(seg.colorOverride, state.selectedMaterial, state.wireframe)
+        : baseMat;
+
+      if (seg.type === 'loop') {
+        const mesh = createBalloonLoopMesh(seg.center, seg.normal, seg.loopR, seg.tubeR, segMat);
+        balloonRoot.add(mesh);
+      } else {
+        const isLast = idx === step.segments.length - 1 && state.currentStepIndex > 0;
+        const mesh = createBalloonSegmentMesh(seg.p1, seg.p2, seg.r, segMat, isLast);
+        balloonRoot.add(mesh);
+      }
+    });
+  } else {
+    // 自由創作模式：一整條可隨時決定扭轉位置與折疊的 3D 長條氣球
+    const { rootGroup, clickableMeshes } = buildInteractiveBalloonChain(
+      state.chainSegments,
+      state.activeSegIndex,
+      state.twistPercent,
+      state.selectedColor,
+      state.selectedMaterial,
+      state.wireframe
+    );
+    state.clickableMeshes = clickableMeshes;
+    balloonRoot.add(rootGroup);
+  }
+
+  if (animateBounce) {
+    balloonRoot.scale.set(0.86, 0.86, 0.86);
+    targetBounceScale = 1;
+  }
+}
+
+// ============================================================================
+// UI 綁定與互動邏輯
+// ============================================================================
+const presetListEl = document.getElementById('preset-list');
+const stepBadgeEl = document.getElementById('step-badge');
+const stepTitleEl = document.getElementById('step-title');
+const stepDescEl = document.getElementById('step-desc');
+const stepSliderEl = document.getElementById('step-slider');
+const timelineBarEl = document.getElementById('timeline-bar');
+const playPauseBtn = document.getElementById('btn-play-pause');
+const toastEl = document.getElementById('toast');
+
+let toastTimer = null;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+// 初始化經典範本卡片
+function initPresetsUI() {
+  presetListEl.innerHTML = '';
+  BALLOON_PRESETS.forEach((preset) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `preset-card ${preset.id === state.activePresetId ? 'active' : ''}`;
+    btn.dataset.presetId = preset.id;
+    btn.innerHTML = `
+      <div class="preset-card-top">
+        <span class="preset-icon"><i class="fa-solid ${preset.icon}"></i></span>
+        <span class="preset-steps-tag">${preset.steps.length} 步驟</span>
+      </div>
+      <span class="preset-name">${preset.name}</span>
+    `;
+    btn.addEventListener('click', () => selectPreset(preset.id));
+    presetListEl.appendChild(btn);
+  });
+}
+
+function selectPreset(presetId) {
+  stopAutoPlay();
+  state.activePresetId = presetId;
+  const preset = BALLOON_PRESETS.find((p) => p.id === presetId);
+  // 預設顯示最後完成步驟，或讓使用者點播放從頭看
+  state.currentStepIndex = preset.steps.length - 1;
+  state.selectedColor = preset.defaultColor;
+
+  syncColorSwatchUI();
+  updatePresetCardsUI();
+  updateStepInfoUI();
+  renderCurrentScene(true);
+  showToast(`已載入「${preset.name}」3D 造型`);
+}
+
+function updatePresetCardsUI() {
+  document.querySelectorAll('.preset-card').forEach((card) => {
+    card.classList.toggle('active', card.dataset.presetId === state.activePresetId);
+  });
+}
+
+function updateStepInfoUI() {
+  const preset = BALLOON_PRESETS.find((p) => p.id === state.activePresetId) || BALLOON_PRESETS[0];
+  const total = preset.steps.length;
+  const idx = Math.min(Math.max(0, state.currentStepIndex), total - 1);
+  state.currentStepIndex = idx;
+
+  const step = preset.steps[idx];
+  stepBadgeEl.textContent = `步驟 ${idx + 1} / ${total}`;
+  stepTitleEl.textContent = step.title;
+  stepDescEl.textContent = step.desc;
+
+  stepSliderEl.min = 1;
+  stepSliderEl.max = total;
+  stepSliderEl.value = idx + 1;
+}
+
+// 步驟播放控制
+function stopAutoPlay() {
+  state.isPlaying = false;
+  clearInterval(state.playTimer);
+  playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+}
+
+function toggleAutoPlay() {
+  if (state.isPlaying) {
+    stopAutoPlay();
+    return;
+  }
+
+  const preset = BALLOON_PRESETS.find((p) => p.id === state.activePresetId);
+  if (state.currentStepIndex >= preset.steps.length - 1) {
+    state.currentStepIndex = 0;
+    updateStepInfoUI();
+    renderCurrentScene(true);
+  }
+
+  state.isPlaying = true;
+  playPauseBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+
+  state.playTimer = setInterval(() => {
+    if (state.currentStepIndex < preset.steps.length - 1) {
+      state.currentStepIndex += 1;
+      updateStepInfoUI();
+      renderCurrentScene(true);
+    } else {
+      stopAutoPlay();
+      showToast(`「${preset.name}」步驟演示完畢`);
+    }
+  }, 1600);
+}
+
+document.getElementById('btn-prev-step').addEventListener('click', () => {
+  stopAutoPlay();
+  if (state.currentStepIndex > 0) {
+    state.currentStepIndex -= 1;
+    updateStepInfoUI();
+    renderCurrentScene(true);
+  }
+});
+
+document.getElementById('btn-next-step').addEventListener('click', () => {
+  stopAutoPlay();
+  const preset = BALLOON_PRESETS.find((p) => p.id === state.activePresetId);
+  if (state.currentStepIndex < preset.steps.length - 1) {
+    state.currentStepIndex += 1;
+    updateStepInfoUI();
+    renderCurrentScene(true);
+  }
+});
+
+playPauseBtn.addEventListener('click', toggleAutoPlay);
+
+document.getElementById('btn-replay').addEventListener('click', () => {
+  stopAutoPlay();
+  state.currentStepIndex = 0;
+  updateStepInfoUI();
+  renderCurrentScene(true);
+  toggleAutoPlay();
+});
+
+stepSliderEl.addEventListener('input', (e) => {
+  stopAutoPlay();
+  state.currentStepIndex = parseInt(e.target.value, 10) - 1;
+  updateStepInfoUI();
+  renderCurrentScene(false);
+});
+
+// ============================================================================
+// 顏色與材質切換
+// ============================================================================
+const swatchesEl = document.getElementById('color-swatches');
+
+function initColorSwatches() {
+  swatchesEl.innerHTML = '';
+  BALLOON_COLORS.forEach((c) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `swatch-btn ${c.hex === state.selectedColor ? 'active' : ''}`;
+    btn.style.backgroundColor = c.hex;
+    btn.title = c.name;
+    btn.setAttribute('aria-label', c.name);
+    btn.dataset.color = c.hex;
+    btn.addEventListener('click', () => {
+      pushHistory();
+      state.selectedColor = c.hex;
+      syncColorSwatchUI();
+      renderCurrentScene(false);
+    });
+    swatchesEl.appendChild(btn);
+  });
+}
+
+function syncColorSwatchUI() {
+  document.querySelectorAll('.swatch-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.color.toLowerCase() === state.selectedColor.toLowerCase());
+  });
+}
+
+document.querySelectorAll('.mat-pill').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    pushHistory();
+    document.querySelectorAll('.mat-pill').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.selectedMaterial = btn.dataset.material;
+    renderCurrentScene(false);
+  });
+});
+
+// ============================================================================
+// 模式切換 (經典範本 vs 自由創作)
+// ============================================================================
+document.querySelectorAll('.mode-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const targetMode = btn.dataset.mode;
+    if (state.mode === targetMode) return;
+
+    stopAutoPlay();
+    pushHistory();
+    state.mode = targetMode;
+
+    document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    document.getElementById('panel-preset').classList.toggle('active', targetMode === 'preset');
+    document.getElementById('panel-custom').classList.toggle('active', targetMode === 'custom');
+    timelineBarEl.classList.toggle('hidden', targetMode !== 'preset');
+
+    renderCurrentScene(true);
+    if (targetMode === 'custom') {
+      syncCustomPanelUI();
+    }
+    showToast(targetMode === 'preset' ? '切換至經典範本模式' : '切換至自由創作模擬系統');
+  });
+});
+
+// ============================================================================
+// 自由創作模式控制 (真實長條氣球扭轉與關節折疊)
+// ============================================================================
+const customCountBadge = document.getElementById('custom-segment-count');
+const segmentPillsEl = document.getElementById('segment-pills');
+const twistPosInput = document.getElementById('twist-pos');
+const valTwistPosEl = document.getElementById('val-twist-pos');
+const activeJointLabel = document.getElementById('active-joint-label');
+const pitchInput = document.getElementById('joint-pitch');
+const yawInput = document.getElementById('joint-yaw');
+const rollInput = document.getElementById('joint-roll');
+
+function syncCustomPanelUI() {
+  const count = state.chainSegments.length;
+  customCountBadge.textContent = count === 1 ? '1 段 (完整)' : `${count} 段`;
+
+  // 更新段數選擇膠囊
+  segmentPillsEl.innerHTML = '';
+  state.chainSegments.forEach((_, idx) => {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = `seg-pill ${idx === state.activeSegIndex ? 'active' : ''}`;
+    pill.textContent = `第 ${idx + 1} 段`;
+    pill.addEventListener('click', () => {
+      state.activeSegIndex = idx;
+      syncCustomPanelUI();
+      renderCurrentScene(false);
+    });
+    segmentPillsEl.appendChild(pill);
+  });
+
+  // 同步目前選中節段的扭轉位置與關節角度
+  const activeSeg = state.chainSegments[state.activeSegIndex] || state.chainSegments[0];
+  twistPosInput.value = state.twistPercent;
+  valTwistPosEl.textContent = `${state.twistPercent}%`;
+
+  activeJointLabel.textContent = state.activeSegIndex === 0
+    ? '整條朝向'
+    : `第 ${state.activeSegIndex} 與 ${state.activeSegIndex + 1} 段關節`;
+
+  pitchInput.value = activeSeg.pitch;
+  yawInput.value = activeSeg.yaw;
+  rollInput.value = activeSeg.roll;
+  document.getElementById('val-pitch').textContent = `${activeSeg.pitch}°`;
+  document.getElementById('val-yaw').textContent = `${activeSeg.yaw}°`;
+  document.getElementById('val-roll').textContent = `${activeSeg.roll}°`;
+}
+
+// 扭轉位置滑桿即時移動預覽環
+twistPosInput.addEventListener('input', () => {
+  state.twistPercent = parseInt(twistPosInput.value, 10);
+  valTwistPosEl.textContent = `${state.twistPercent}%`;
+  renderCurrentScene(false);
+});
+
+// 關節彎折與旋轉滑桿即時連動
+function handleJointSliderChange() {
+  const activeSeg = state.chainSegments[state.activeSegIndex];
+  if (!activeSeg) return;
+  activeSeg.pitch = parseInt(pitchInput.value, 10);
+  activeSeg.yaw = parseInt(yawInput.value, 10);
+  activeSeg.roll = parseInt(rollInput.value, 10);
+
+  document.getElementById('val-pitch').textContent = `${activeSeg.pitch}°`;
+  document.getElementById('val-yaw').textContent = `${activeSeg.yaw}°`;
+  document.getElementById('val-roll').textContent = `${activeSeg.roll}°`;
+  renderCurrentScene(false);
+}
+
+pitchInput.addEventListener('pointerdown', pushHistory);
+yawInput.addEventListener('pointerdown', pushHistory);
+rollInput.addEventListener('pointerdown', pushHistory);
+pitchInput.addEventListener('input', handleJointSliderChange);
+yawInput.addEventListener('input', handleJointSliderChange);
+rollInput.addEventListener('input', handleJointSliderChange);
+
+// 快捷彎折按鈕
+document.querySelectorAll('.quick-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const activeSeg = state.chainSegments[state.activeSegIndex];
+    if (!activeSeg) return;
+    pushHistory();
+    const action = btn.dataset.bend;
+    if (action === '90-up') activeSeg.pitch = 90;
+    if (action === '90-side') activeSeg.yaw = 90;
+    if (action === 'fold') activeSeg.pitch = 165;
+    if (action === 'straight') {
+      activeSeg.pitch = 0;
+      activeSeg.yaw = 0;
+      activeSeg.roll = 0;
+    }
+    syncCustomPanelUI();
+    renderCurrentScene(false);
+  });
+});
+
+// 在此處扭轉分段
+document.getElementById('btn-twist-split').addEventListener('click', () => {
+  const idx = state.activeSegIndex;
+  const target = state.chainSegments[idx];
+  if (!target) return;
+
+  const ratio = state.twistPercent / 100;
+  const len1 = target.length * ratio;
+  const len2 = target.length * (1 - ratio);
+
+  if (len1 < 0.35 || len2 < 0.35) {
+    showToast('此氣球段過短，無法再細分扭轉');
+    return;
+  }
+
+  pushHistory();
+  const seg1 = { ...target, length: len1 };
+  const seg2 = {
+    length: len2,
+    radius: target.radius,
+    pitch: 0,
+    yaw: 30, // 扭轉後給予微幅折角，讓使用者立刻看到扭結分段效果
+    roll: 0
+  };
+
+  state.chainSegments.splice(idx, 1, seg1, seg2);
+  state.activeSegIndex = idx + 1;
+  state.twistPercent = 50;
+
+  syncCustomPanelUI();
+  renderCurrentScene(true);
+  showToast(`已扭轉分出第 ${idx + 2} 段，可開始折彎旋轉！`);
+});
+
+// 解開扭結 (與前一段合併)
+document.getElementById('btn-merge-segment').addEventListener('click', () => {
+  if (state.chainSegments.length <= 1) {
+    showToast('目前只有一整條完整氣球，無扭結可解開');
+    return;
+  }
+  pushHistory();
+  const idx = state.activeSegIndex;
+  const mergeIdx = idx === 0 ? 1 : idx;
+  const prevSeg = state.chainSegments[mergeIdx - 1];
+  const currSeg = state.chainSegments[mergeIdx];
+
+  prevSeg.length += currSeg.length;
+  state.chainSegments.splice(mergeIdx, 1);
+  state.activeSegIndex = Math.max(0, mergeIdx - 1);
+
+  syncCustomPanelUI();
+  renderCurrentScene(false);
+  showToast('已解開該處扭結並合併氣球段');
+});
+
+// 重置為完整長氣球
+document.getElementById('btn-clear-custom').addEventListener('click', () => {
+  pushHistory();
+  state.chainSegments = [
+    { length: 5.2, radius: 0.25, pitch: 0, yaw: 0, roll: 0 }
+  ];
+  state.activeSegIndex = 0;
+  state.twistPercent = 50;
+  syncCustomPanelUI();
+  renderCurrentScene(true);
+  showToast('已重置為完整長條氣球');
+});
+
+// 3D 畫布 Raycaster 點擊選取氣球段與扭轉位置
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  downPos = { x: e.clientX, y: e.clientY };
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (state.mode !== 'custom') return;
+  // 若移動超過 6px 視為旋轉 3D 視角，不觸發點擊選段
+  const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+  if (dist > 6) return;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(pointerNDC, camera);
+  const hits = raycaster.intersectObjects(state.clickableMeshes, false);
+
+  if (hits.length > 0) {
+    const hit = hits[0];
+    const segIdx = hit.object.userData.segmentIndex;
+    const segLen = hit.object.userData.segLength;
+
+    // 將世界交點轉回該節段所在的關節局部座標系，計算點擊處在該段上的 X 比例
+    const localPoint = hit.object.parent.worldToLocal(hit.point.clone());
+    const rawPct = Math.round((localPoint.x / segLen) * 100);
+    const clampedPct = Math.min(85, Math.max(15, rawPct));
+
+    state.activeSegIndex = segIdx;
+    state.twistPercent = clampedPct;
+    syncCustomPanelUI();
+    renderCurrentScene(false);
+    showToast(`已選中第 ${segIdx + 1} 段 (${clampedPct}% 位置)`);
+  }
+});
+
+// ============================================================================
+// 頂部工具列與視角快捷控制
+// ============================================================================
+const btnAutoRotate = document.getElementById('btn-auto-rotate');
+btnAutoRotate.addEventListener('click', () => {
+  state.autoRotate = !state.autoRotate;
+  controls.autoRotate = state.autoRotate;
+  controls.autoRotateSpeed = 2.2;
+  btnAutoRotate.classList.toggle('active', state.autoRotate);
+  btnAutoRotate.setAttribute('aria-pressed', String(state.autoRotate));
+});
+
+const btnWireframe = document.getElementById('btn-wireframe');
+btnWireframe.addEventListener('click', () => {
+  state.wireframe = !state.wireframe;
+  btnWireframe.classList.toggle('active', state.wireframe);
+  btnWireframe.setAttribute('aria-pressed', String(state.wireframe));
+  renderCurrentScene(false);
+});
+
+function setCameraView(posArr, targetArr = [0, 1.2, 0]) {
+  camera.position.set(...posArr);
+  controls.target.set(...targetArr);
+  controls.update();
+}
+
+document.getElementById('btn-reset-camera').addEventListener('click', () => {
+  setCameraView([0.4, 2.3, 6.2], [0, 1.2, 0]);
+  showToast('已重置 3D 視角');
+});
+
+document.querySelectorAll('.dock-btn[data-view]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const view = btn.dataset.view;
+    if (view === 'front') setCameraView([0, 1.5, 6.2]);
+    if (view === 'side') setCameraView([6.2, 1.5, 0]);
+    if (view === 'top') setCameraView([0, 7.2, 0.2]);
+  });
+});
+
+document.getElementById('btn-explode-view').addEventListener('click', () => {
+  setCameraView([0.3, 1.8, 3.6], [0, 1.3, 0]);
+});
+
+// 手機版控制面板收合切換
+const controlPanel = document.getElementById('control-panel');
+const btnTogglePanel = document.getElementById('btn-toggle-panel');
+btnTogglePanel.addEventListener('click', () => {
+  const isCollapsed = controlPanel.classList.toggle('collapsed');
+  btnTogglePanel.classList.toggle('active', !isCollapsed);
+  btnTogglePanel.setAttribute('aria-expanded', String(!isCollapsed));
+});
+
+// ============================================================================
+// RWD 視窗縮放與動畫主迴圈
+// ============================================================================
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  // 彈性縮放補間
+  if (Math.abs(balloonRoot.scale.x - targetBounceScale) > 0.002) {
+    balloonRoot.scale.lerp(new THREE.Vector3(1, 1, 1), 0.14);
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+// 啟動初始化
+initPresetsUI();
+initColorSwatches();
+updateStepInfoUI();
+renderCurrentScene(true);
+initMascotDrag('mascot-widget');
+animate();

@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Balloon Twisting</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome 6 Free CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Three.js Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 畫布背景容器 -->
+  <div id="canvas-container" aria-label="3D氣球造型創作模擬系統畫布"></div>
+
+  <!-- 拍照/錄影構圖預覽框遮罩 (不阻礙滑鼠拖曳 3D 視角) -->
+  <div id="preview-frame-overlay" class="preview-frame-overlay hidden" aria-hidden="true">
+    <div id="preview-frame-box" class="preview-frame-box">
+      <div class="frame-grid-line h1"></div>
+      <div class="frame-grid-line h2"></div>
+      <div class="frame-grid-line v1"></div>
+      <div class="frame-grid-line v2"></div>
+      <span class="frame-size-tag" id="frame-size-tag">1080 × 1080</span>
+    </div>
+  </div>
+
+  <!-- 頂部導覽列 -->
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-icon" aria-hidden="true">
+        <i class="fa-solid fa-wand-magic-sparkles"></i>
+      </div>
+      <div class="brand-text">
+        <h1 class="app-title">Balloon Twisting</h1>
+        <span class="app-subtitle">3D氣球造型創作模擬系統</span>
+      </div>
+    </div>
+
+    <!-- 模式切換器 -->
+    <nav class="mode-switcher" aria-label="模擬模式切換">
+      <button type="button" class="mode-btn active" data-mode="preset">
+        <i class="fa-solid fa-shapes"></i>
+        <span>經典範本</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="custom">
+        <i class="fa-solid fa-bezier-curve"></i>
+        <span>自由創作</span>
+      </button>
+    </nav>
+
+    <!-- 右側視角與工具按鈕 -->
+    <div class="header-actions">
+      <button type="button" id="btn-undo" class="icon-btn" title="復原 (Ctrl+Z)" disabled>
+        <i class="fa-solid fa-rotate-left"></i>
+      </button>
+      <button type="button" id="btn-redo" class="icon-btn" title="重做 (Ctrl+Y)" disabled>
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+      <span class="header-divider" aria-hidden="true"></span>
+      <button type="button" id="btn-toggle-capture" class="icon-btn" title="拍照與錄影工作室" aria-expanded="false">
+        <i class="fa-solid fa-camera"></i>
+      </button>
+      <button type="button" id="btn-export-json" class="icon-btn" title="匯出 JSON 專案檔">
+        <i class="fa-solid fa-file-export"></i>
+      </button>
+      <button type="button" id="btn-import-json" class="icon-btn" title="匯入 JSON 專案檔">
+        <i class="fa-solid fa-file-import"></i>
+      </button>
+      <input type="file" id="json-file-input" accept=".json,application/json" hidden>
+      <span class="header-divider" aria-hidden="true"></span>
+      <button type="button" id="btn-auto-rotate" class="icon-btn" title="自動旋轉視角" aria-pressed="false">
+        <i class="fa-solid fa-rotate"></i>
+      </button>
+      <button type="button" id="btn-wireframe" class="icon-btn" title="結構線框檢視" aria-pressed="false">
+        <i class="fa-solid fa-cubes"></i>
+      </button>
+      <button type="button" id="btn-reset-camera" class="icon-btn" title="重置 3D 視角">
+        <i class="fa-solid fa-crosshairs"></i>
+      </button>
+      <button type="button" id="btn-reset-all" class="icon-btn danger-hover" title="一鍵刪除全部設定">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+      <button type="button" id="btn-toggle-panel" class="icon-btn mobile-only" title="開啟控制面板" aria-expanded="true">
+        <i class="fa-solid fa-sliders"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- 拍照與錄影設定浮動視窗 -->
+  <div id="capture-popover" class="capture-popover hidden" role="dialog" aria-label="拍照與錄影設定">
+    <div class="capture-header">
+      <h3><i class="fa-solid fa-film"></i> 拍照與錄影設定</h3>
+      <button type="button" id="btn-close-capture" class="close-mini-btn" title="關閉">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="capture-presets">
+      <button type="button" class="ratio-btn active" data-w="1080" data-h="1080">
+        <i class="fa-regular fa-square"></i> 1:1 (1080)
+      </button>
+      <button type="button" class="ratio-btn" data-w="1080" data-h="1920">
+        <i class="fa-solid fa-mobile-screen"></i> 9:16 直式
+      </button>
+      <button type="button" class="ratio-btn" data-w="1920" data-h="1080">
+        <i class="fa-solid fa-display"></i> 16:9 橫式
+      </button>
+    </div>
+
+    <div class="capture-size-inputs">
+      <div class="size-field">
+        <label for="cap-width">寬度 (px)</label>
+        <input type="number" id="cap-width" min="320" max="3840" step="10" value="1080">
+      </div>
+      <span class="size-x">×</span>
+      <div class="size-field">
+        <label for="cap-height">高度 (px)</label>
+        <input type="number" id="cap-height" min="320" max="3840" step="10" value="1080">
+      </div>
+    </div>
+
+    <label class="toggle-preview-row">
+      <span><i class="fa-solid fa-crop-simple"></i> 顯示畫布預覽範圍框</span>
+      <input type="checkbox" id="chk-preview-frame" checked>
+    </label>
+
+    <div class="capture-actions">
+      <button type="button" id="btn-snapshot" class="btn-primary">
+        <i class="fa-solid fa-camera"></i>
+        <span>立即拍照 (PNG)</span>
+      </button>
+      <button type="button" id="btn-record-toggle" class="btn-record">
+        <i class="fa-solid fa-circle-dot"></i>
+        <span id="record-btn-text">開始錄影 (WebM)</span>
+      </button>
+    </div>
+
+    <div id="record-status" class="record-status hidden">
+      <span class="rec-dot"></span>
+      <span>錄影中 <strong id="record-timer">00:00</strong></span>
+    </div>
+  </div>
+
+  <!-- 左側/行動端可收合 主控制面板 -->
+  <aside id="control-panel" class="control-panel" aria-label="造型與材質設定面板">
+    <div class="panel-drag-handle mobile-only" id="panel-handle" aria-hidden="true">
+      <span class="handle-bar"></span>
+    </div>
+
+    <!-- 經典範本面板 -->
+    <section id="panel-preset" class="panel-section active">
+      <div class="section-header">
+        <h2><i class="fa-solid fa-layer-group"></i> 經典造型範本</h2>
+        <span class="badge">6 款</span>
+      </div>
+      <div class="preset-grid" id="preset-list">
+        <!-- 由 JS 動態生成 -->
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-header">
+        <h2><i class="fa-solid fa-list-ol"></i> 折氣球步驟詳解</h2>
+        <span class="step-counter" id="step-badge">步驟 1 / 1</span>
+      </div>
+      <div class="step-info-card">
+        <h3 id="step-title">準備 260Q 長條氣球</h3>
+        <p id="step-desc">選擇一個經典造型，透過下方時間軸播放或單步查看 3D 扭轉過程。</p>
+      </div>
+    </section>
+
+    <!-- 自由創作面板 (真實長條氣球扭轉折疊) -->
+    <section id="panel-custom" class="panel-section">
+      <div class="section-header">
+        <h2><i class="fa-solid fa-wand-magic-sparkles"></i> 長條氣球自由扭轉</h2>
+        <span class="badge accent" id="custom-segment-count">1 段 (完整)</span>
+      </div>
+
+      <div class="hint-banner">
+        <i class="fa-solid fa-hand-pointer"></i>
+        <span>直接點擊 3D 氣球可切換區段與扭轉位置</span>
+      </div>
+
+      <!-- 選擇目前要操作的區段 -->
+      <div class="segment-selector-wrap">
+        <span class="sub-label"><i class="fa-solid fa-link"></i> 目前選中氣球段</span>
+        <div class="segment-pills" id="segment-pills">
+          <!-- 由 JS 動態生成 -->
+        </div>
+      </div>
+
+      <!-- A. 扭轉分段控制 -->
+      <div class="sub-card">
+        <div class="control-group">
+          <label for="twist-pos">
+            <span><i class="fa-solid fa-scissors"></i> 扭轉分段位置</span>
+            <strong id="val-twist-pos">50%</strong>
+          </label>
+          <input type="range" id="twist-pos" min="15" max="85" step="1" value="50">
+        </div>
+        <button type="button" id="btn-twist-split" class="btn-primary">
+          <i class="fa-solid fa-compress"></i>
+          <span>在此處扭轉分段</span>
+        </button>
+      </div>
+
+      <!-- B. 折來折去：關節旋轉與彎折 -->
+      <div class="sub-card">
+        <div class="sub-card-title">
+          <span><i class="fa-solid fa-rotate"></i> 關節彎折與旋轉</span>
+          <span class="joint-label" id="active-joint-label">整條朝向</span>
+        </div>
+
+        <div class="control-row">
+          <div class="control-group">
+            <label for="joint-pitch">
+              <span><i class="fa-solid fa-arrows-up-down"></i> 上下折</span>
+              <strong id="val-pitch">0°</strong>
+            </label>
+            <input type="range" id="joint-pitch" min="-165" max="165" step="5" value="0">
+          </div>
+
+          <div class="control-group">
+            <label for="joint-yaw">
+              <span><i class="fa-solid fa-arrows-left-right"></i> 左右折</span>
+              <strong id="val-yaw">0°</strong>
+            </label>
+            <input type="range" id="joint-yaw" min="-165" max="165" step="5" value="0">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="joint-roll">
+            <span><i class="fa-solid fa-arrows-spin"></i> 軸向扭轉</span>
+            <strong id="val-roll">0°</strong>
+          </label>
+          <input type="range" id="joint-roll" min="-180" max="180" step="10" value="0">
+        </div>
+
+        <div class="quick-bend-row">
+          <button type="button" class="quick-btn" data-bend="90-up">
+            <i class="fa-solid fa-turn-up"></i> 向上 90°
+          </button>
+          <button type="button" class="quick-btn" data-bend="90-side">
+            <i class="fa-solid fa-share"></i> 側折 90°
+          </button>
+          <button type="button" class="quick-btn" data-bend="fold">
+            <i class="fa-solid fa-reply"></i> 180° 對折
+          </button>
+          <button type="button" class="quick-btn" data-bend="straight">
+            <i class="fa-solid fa-minus"></i> 拉直
+          </button>
+        </div>
+      </div>
+
+      <!-- 復原與重置 -->
+      <div class="btn-sub-row">
+        <button type="button" id="btn-merge-segment" class="btn-secondary">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>解開扭結</span>
+        </button>
+        <button type="button" id="btn-clear-custom" class="btn-danger">
+          <i class="fa-solid fa-arrows-rotate"></i>
+          <span>重置長氣球</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- 共用外觀設定：顏色與材質 -->
+    <section class="appearance-section">
+      <div class="section-header">
+        <h2><i class="fa-solid fa-palette"></i> 氣球色彩與材質</h2>
+      </div>
+
+      <div class="color-swatches" id="color-swatches" role="radiogroup" aria-label="氣球顏色">
+        <!-- 由 JS 動態生成 -->
+      </div>
+
+      <div class="material-pills" role="radiogroup" aria-label="氣球材質">
+        <button type="button" class="mat-pill active" data-material="latex">
+          <i class="fa-solid fa-droplet"></i>
+          <span>亮面乳膠</span>
+        </button>
+        <button type="button" class="mat-pill" data-material="metallic">
+          <i class="fa-solid fa-gem"></i>
+          <span>珠光金屬</span>
+        </button>
+        <button type="button" class="mat-pill" data-material="crystal">
+          <i class="fa-solid fa-star"></i>
+          <span>半透水晶</span>
+        </button>
+      </div>
+    </section>
+  </aside>
+
+  <!-- 右側浮動視角快捷列 (桌面版) -->
+  <div class="camera-dock" aria-label="快捷視角切換">
+    <button type="button" class="dock-btn" data-view="front" title="正面視角">
+      <i class="fa-solid fa-square"></i>
+      <span>正視</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="side" title="側面視角">
+      <i class="fa-solid fa-cube"></i>
+      <span>側視</span>
+    </button>
+    <button type="button" class="dock-btn" data-view="top" title="俯視視角">
+      <i class="fa-solid fa-arrow-down-short-wide"></i>
+      <span>俯視</span>
+    </button>
+    <button type="button" class="dock-btn" id="btn-explode-view" title="結構微距檢視">
+      <i class="fa-solid fa-magnifying-glass-plus"></i>
+      <span>放大</span>
+    </button>
+  </div>
+
+  <!-- 底部步驟播放控制列 (僅經典範本模式顯示) -->
+  <div id="timeline-bar" class="timeline-bar" aria-label="折氣球步驟播放控制">
+    <button type="button" id="btn-prev-step" class="timeline-btn" title="上一步">
+      <i class="fa-solid fa-backward-step"></i>
+    </button>
+    <button type="button" id="btn-play-pause" class="timeline-btn play" title="自動播放步驟">
+      <i class="fa-solid fa-play"></i>
+    </button>
+    <button type="button" id="btn-next-step" class="timeline-btn" title="下一步">
+      <i class="fa-solid fa-forward-step"></i>
+    </button>
+    <div class="timeline-slider-wrap">
+      <input type="range" id="step-slider" min="1" max="1" value="1" aria-label="步驟進度">
+    </div>
+    <button type="button" id="btn-replay" class="timeline-btn" title="從頭重播">
+      <i class="fa-solid fa-arrows-rotate"></i>
+    </button>
+  </div>
+
+  <!-- 操作提示 Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- 互動式吉祥物 (預設左下角，可自由拖曳，Hover 霓虹發光與抖動) -->
+  <div id="mascot-widget" class="mascot-widget" title="拖曳移動吉祥物" role="img" aria-label="互動式吉祥物">
+    <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy 吉祥物" draggable="false">
+  </div>
+
+  <!-- 頁尾版權區塊 -->
+  <footer class="app-footer">
+    <div class="footer-social">
+      <a href="https://www.facebook.com/happyliyuchilltiger/" target="_blank" rel="noopener noreferrer" class="fb-link">
+        <i class="fa-brands fa-facebook"></i>
+        <span>快樂鯉魚秋老虎</span>
+      </a>
+    </div>
+    <div class="footer-copyright">
+      Copyright © Liyuchiutiger Gongminshen
+    </div>
+  </footer>
+
+  <!-- 主程式 -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
