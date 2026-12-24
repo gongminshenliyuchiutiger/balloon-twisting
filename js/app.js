@@ -657,10 +657,419 @@ function animate() {
   renderer.render(scene, camera);
 }
 
+// ============================================================================
+// 復原 (Undo) / 重做 (Redo) / JSON 匯入匯出 / 一鍵重置全部設定
+// ============================================================================
+const historyPast = [];
+const historyFuture = [];
+const MAX_HISTORY = 40;
+const btnUndo = document.getElementById('btn-undo');
+const btnRedo = document.getElementById('btn-redo');
+
+function captureSnapshot() {
+  return JSON.stringify({
+    mode: state.mode,
+    activePresetId: state.activePresetId,
+    currentStepIndex: state.currentStepIndex,
+    selectedColor: state.selectedColor,
+    selectedMaterial: state.selectedMaterial,
+    wireframe: state.wireframe,
+    chainSegments: state.chainSegments,
+    activeSegIndex: state.activeSegIndex,
+    twistPercent: state.twistPercent
+  });
+}
+
+function updateHistoryButtons() {
+  btnUndo.disabled = historyPast.length === 0;
+  btnRedo.disabled = historyFuture.length === 0;
+}
+
+function pushHistory() {
+  const snap = captureSnapshot();
+  if (historyPast.length > 0 && historyPast[historyPast.length - 1] === snap) {
+    return;
+  }
+  historyPast.push(snap);
+  if (historyPast.length > MAX_HISTORY) historyPast.shift();
+  historyFuture.length = 0;
+  updateHistoryButtons();
+}
+
+function applySnapshot(snapJson) {
+  const data = JSON.parse(snapJson);
+  stopAutoPlay();
+
+  state.mode = data.mode;
+  state.activePresetId = data.activePresetId;
+  state.currentStepIndex = data.currentStepIndex;
+  state.selectedColor = data.selectedColor;
+  state.selectedMaterial = data.selectedMaterial;
+  state.wireframe = Boolean(data.wireframe);
+  state.chainSegments = data.chainSegments;
+  state.activeSegIndex = Math.min(data.activeSegIndex, data.chainSegments.length - 1);
+  state.twistPercent = data.twistPercent;
+
+  // 同步所有 UI
+  document.querySelectorAll('.mode-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mode === state.mode);
+  });
+  document.getElementById('panel-preset').classList.toggle('active', state.mode === 'preset');
+  document.getElementById('panel-custom').classList.toggle('active', state.mode === 'custom');
+  timelineBarEl.classList.toggle('hidden', state.mode !== 'preset');
+
+  document.querySelectorAll('.mat-pill').forEach((b) => {
+    b.classList.toggle('active', b.dataset.material === state.selectedMaterial);
+  });
+  btnWireframe.classList.toggle('active', state.wireframe);
+  btnWireframe.setAttribute('aria-pressed', String(state.wireframe));
+
+  syncColorSwatchUI();
+  updatePresetCardsUI();
+  updateStepInfoUI();
+  syncCustomPanelUI();
+  renderCurrentScene(false);
+}
+
+function undo() {
+  if (historyPast.length === 0) return;
+  historyFuture.push(captureSnapshot());
+  const prev = historyPast.pop();
+  applySnapshot(prev);
+  updateHistoryButtons();
+  showToast('已復原上一步操作');
+}
+
+function redo() {
+  if (historyFuture.length === 0) return;
+  historyPast.push(captureSnapshot());
+  const next = historyFuture.pop();
+  applySnapshot(next);
+  updateHistoryButtons();
+  showToast('已重做操作');
+}
+
+btnUndo.addEventListener('click', undo);
+btnRedo.addEventListener('click', redo);
+
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    undo();
+  } else if (
+    ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
+    ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')
+  ) {
+    e.preventDefault();
+    redo();
+  }
+});
+
+// 匯出 JSON
+document.getElementById('btn-export-json').addEventListener('click', () => {
+  const payload = {
+    app: 'Balloon Twisting 3D',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: JSON.parse(captureSnapshot())
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `balloon-twisting-${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('已匯出 JSON 專案檔');
+});
+
+// 匯入 JSON
+const jsonFileInput = document.getElementById('json-file-input');
+document.getElementById('btn-import-json').addEventListener('click', () => {
+  jsonFileInput.value = '';
+  jsonFileInput.click();
+});
+
+jsonFileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      const data = parsed.data || parsed;
+      if (!data || !Array.isArray(data.chainSegments) || data.chainSegments.length === 0) {
+        throw new Error('無效的氣球專案結構');
+      }
+      pushHistory();
+      applySnapshot(JSON.stringify(data));
+      showToast('已成功匯入 JSON 專案');
+    } catch (err) {
+      showToast('匯入失敗：JSON 格式不正確');
+    }
+  };
+  reader.readAsText(file);
+});
+
+// 一鍵刪除全部設定
+document.getElementById('btn-reset-all').addEventListener('click', () => {
+  pushHistory();
+
+  state.autoRotate = false;
+  controls.autoRotate = false;
+  btnAutoRotate.classList.remove('active');
+  btnAutoRotate.setAttribute('aria-pressed', 'false');
+
+  setCameraView([0.4, 2.3, 6.2], [0, 1.2, 0]);
+
+  const defaultSnap = JSON.stringify({
+    mode: 'custom',
+    activePresetId: 'dog',
+    currentStepIndex: 5,
+    selectedColor: '#ff3b82',
+    selectedMaterial: 'latex',
+    wireframe: false,
+    chainSegments: [{ length: 5.2, radius: 0.25, pitch: 0, yaw: 0, roll: 0 }],
+    activeSegIndex: 0,
+    twistPercent: 50
+  });
+  applySnapshot(defaultSnap);
+  showToast('已一鍵刪除並重置全部設定');
+});
+
+// ============================================================================
+// 拍照與錄影工作室 (支援指定尺寸與構圖預覽範圍裁切)
+// ============================================================================
+const capturePopover = document.getElementById('capture-popover');
+const btnToggleCapture = document.getElementById('btn-toggle-capture');
+const btnCloseCapture = document.getElementById('btn-close-capture');
+const capWidthInput = document.getElementById('cap-width');
+const capHeightInput = document.getElementById('cap-height');
+const chkPreviewFrame = document.getElementById('chk-preview-frame');
+const previewOverlay = document.getElementById('preview-frame-overlay');
+const previewBox = document.getElementById('preview-frame-box');
+const frameSizeTag = document.getElementById('frame-size-tag');
+
+function getTargetDimensions() {
+  const w = Math.min(3840, Math.max(320, parseInt(capWidthInput.value, 10) || 1080));
+  const h = Math.min(3840, Math.max(320, parseInt(capHeightInput.value, 10) || 1080));
+  return { w, h };
+}
+
+function updatePreviewFrameBox() {
+  const isOpen = !capturePopover.classList.contains('hidden');
+  const showFrame = isOpen && chkPreviewFrame.checked;
+
+  previewOverlay.classList.toggle('hidden', !showFrame);
+  if (!showFrame) return;
+
+  const { w, h } = getTargetDimensions();
+  frameSizeTag.textContent = `${w} × ${h}`;
+
+  const maxBoxW = window.innerWidth * 0.72;
+  const maxBoxH = window.innerHeight * 0.68;
+  const ratio = w / h;
+
+  let boxW = maxBoxW;
+  let boxH = boxW / ratio;
+  if (boxH > maxBoxH) {
+    boxH = maxBoxH;
+    boxW = boxH * ratio;
+  }
+
+  previewBox.style.width = `${Math.round(boxW)}px`;
+  previewBox.style.height = `${Math.round(boxH)}px`;
+}
+
+function toggleCapturePopover(forceState) {
+  const willOpen = typeof forceState === 'boolean'
+    ? forceState
+    : capturePopover.classList.contains('hidden');
+
+  capturePopover.classList.toggle('hidden', !willOpen);
+  btnToggleCapture.classList.toggle('active', willOpen);
+  btnToggleCapture.setAttribute('aria-expanded', String(willOpen));
+  updatePreviewFrameBox();
+}
+
+btnToggleCapture.addEventListener('click', () => toggleCapturePopover());
+btnCloseCapture.addEventListener('click', () => toggleCapturePopover(false));
+
+document.querySelectorAll('.ratio-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.ratio-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    capWidthInput.value = btn.dataset.w;
+    capHeightInput.value = btn.dataset.h;
+    updatePreviewFrameBox();
+  });
+});
+
+capWidthInput.addEventListener('input', updatePreviewFrameBox);
+capHeightInput.addEventListener('input', updatePreviewFrameBox);
+chkPreviewFrame.addEventListener('change', updatePreviewFrameBox);
+window.addEventListener('resize', updatePreviewFrameBox);
+
+/**
+ * 將目前 3D 畫布依照預覽框比例與目標尺寸合成繪製到指定 Canvas 上
+ */
+function drawCompositeFrame(targetCtx, targetW, targetH) {
+  // 1. 繪製背景工作室漸層
+  const grad = targetCtx.createRadialGradient(
+    targetW * 0.55, targetH * 0.4, 10,
+    targetW * 0.5, targetH * 0.5, Math.max(targetW, targetH) * 0.75
+  );
+  grad.addColorStop(0, '#232a45');
+  grad.addColorStop(0.55, '#141828');
+  grad.addColorStop(1, '#0c0f1a');
+  targetCtx.fillStyle = grad;
+  targetCtx.fillRect(0, 0, targetW, targetH);
+
+  // 2. 確保 WebGL 渲染最新一幀
+  renderer.render(scene, camera);
+  const srcCanvas = renderer.domElement;
+
+  // 計算來源畫布的中心裁切區域 (符合 targetW / targetH 比例)
+  const srcW = srcCanvas.width;
+  const srcH = srcCanvas.height;
+  const targetRatio = targetW / targetH;
+  const srcRatio = srcW / srcH;
+
+  let cropW = srcW;
+  let cropH = srcH;
+  if (srcRatio > targetRatio) {
+    cropW = srcH * targetRatio;
+  } else {
+    cropH = srcW / targetRatio;
+  }
+
+  // 若有開啟預覽框，依預覽框視覺佔比縮放裁切範圍
+  const dpr = renderer.getPixelRatio();
+  if (!previewOverlay.classList.contains('hidden')) {
+    const boxRect = previewBox.getBoundingClientRect();
+    if (boxRect.width > 0 && boxRect.height > 0) {
+      cropW = Math.min(srcW, boxRect.width * dpr);
+      cropH = Math.min(srcH, boxRect.height * dpr);
+    }
+  }
+
+  const sx = (srcW - cropW) / 2;
+  const sy = (srcH - cropH) / 2;
+  targetCtx.drawImage(srcCanvas, sx, sy, cropW, cropH, 0, 0, targetW, targetH);
+}
+
+// 立即拍照 (PNG)
+document.getElementById('btn-snapshot').addEventListener('click', () => {
+  const { w, h } = getTargetDimensions();
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = w;
+  offCanvas.height = h;
+  const ctx = offCanvas.getContext('2d');
+
+  drawCompositeFrame(ctx, w, h);
+
+  offCanvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `balloon-twisting-${w}x${h}-${Date.now()}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`已儲存 ${w}×${h} 高畫質照片`);
+  }, 'image/png');
+});
+
+// 錄影 (WebM)
+let mediaRecorder = null;
+let recordedChunks = [];
+let recInterval = null;
+let recSeconds = 0;
+let recLoopId = null;
+
+const btnRecordToggle = document.getElementById('btn-record-toggle');
+const recordBtnText = document.getElementById('record-btn-text');
+const recordStatus = document.getElementById('record-status');
+const recordTimer = document.getElementById('record-timer');
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+  cancelAnimationFrame(recLoopId);
+  clearInterval(recInterval);
+  btnRecordToggle.classList.remove('recording');
+  recordBtnText.textContent = '開始錄影 (WebM)';
+  recordStatus.classList.add('hidden');
+}
+
+btnRecordToggle.addEventListener('click', () => {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    stopRecording();
+    return;
+  }
+
+  if (typeof MediaRecorder === 'undefined') {
+    showToast('您的瀏覽器不支援錄影功能');
+    return;
+  }
+
+  const { w, h } = getTargetDimensions();
+  const recCanvas = document.createElement('canvas');
+  recCanvas.width = w;
+  recCanvas.height = h;
+  const recCtx = recCanvas.getContext('2d');
+
+  const renderRecFrame = () => {
+    drawCompositeFrame(recCtx, w, h);
+    recLoopId = requestAnimationFrame(renderRecFrame);
+  };
+  renderRecFrame();
+
+  const stream = recCanvas.captureStream(30);
+  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+    ? 'video/webm;codecs=vp9'
+    : 'video/webm';
+
+  recordedChunks = [];
+  mediaRecorder = new MediaRecorder(stream, { mimeType });
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data.size > 0) recordedChunks.push(e.data);
+  };
+
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(recordedChunks, { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `balloon-twisting-${w}x${h}-${Date.now()}.webm`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`已儲存 ${w}×${h} 影片檔`);
+  };
+
+  mediaRecorder.start(200);
+  recSeconds = 0;
+  recordTimer.textContent = '00:00';
+  recordStatus.classList.remove('hidden');
+  btnRecordToggle.classList.add('recording');
+  recordBtnText.textContent = '停止並下載影片';
+
+  recInterval = setInterval(() => {
+    recSeconds += 1;
+    const mm = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+    const ss = String(recSeconds % 60).padStart(2, '0');
+    recordTimer.textContent = `${mm}:${ss}`;
+  }, 1000);
+});
+
 // 啟動初始化
 initPresetsUI();
 initColorSwatches();
 updateStepInfoUI();
+syncCustomPanelUI();
+updateHistoryButtons();
 renderCurrentScene(true);
 initMascotDrag('mascot-widget');
 animate();
