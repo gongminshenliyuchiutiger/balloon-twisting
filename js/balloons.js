@@ -139,18 +139,20 @@ export const BALLOON_PRESETS = [
     id: 'dog',
     name: '經典貴賓狗',
     icon: 'fa-dog',
-    defaultColor: '#ff3b82',
+    balloonCount: 1,
+    balloonNote: '1 條綠色氣球即可完成',
+    defaultColor: '#34d399',
     steps: [
       {
         title: '1. 充氣預留尾巴',
-        desc: '將 260Q 長條氣球充氣，尾端預留約 10 公分不充氣，避免後續扭轉時氣壓過大爆破。',
+        desc: '【第 1 條氣球】充氣至尾端留約 10 公分不充氣，左手握住吹嘴端，右手將氣球拉直準備扭轉。',
         segments: [
           { type: 'seg', p1: [-2.8, 1.2, 0], p2: [2.8, 1.2, 0], r: 0.25 }
         ]
       },
       {
         title: '2. 折出鼻子與雙耳',
-        desc: '從吹嘴端依序扭出三顆約 5 公分的氣泡：第 1 顆當作鼻子，第 2、3 顆準備折成耳朵。',
+        desc: '左手捏住吹嘴下方約 5 公分處，右手順時針轉 3 圈做出鼻子；接著再連轉兩顆等長氣泡作為雙耳。',
         segments: [
           { type: 'seg', p1: [-2.3, 1.7, 0], p2: [-1.4, 1.7, 0], r: 0.26 },
           { type: 'seg', p1: [-1.4, 1.7, 0], p2: [-1.2, 2.55, 0.22], r: 0.25 },
@@ -216,11 +218,13 @@ export const BALLOON_PRESETS = [
     id: 'bear',
     name: '可愛小熊',
     icon: 'fa-paw',
-    defaultColor: '#fb923c',
+    balloonCount: 1,
+    balloonNote: '1 條綠色氣球即可完成',
+    defaultColor: '#34d399',
     steps: [
       {
         title: '1. 折出小熊雙頰與鼻子',
-        desc: '扭出一顆小圓球當鼻子，左右各扭一顆飽滿氣泡形成圓滾滾的小熊臉頰。',
+        desc: '【第 1 條氣球】左手捏住吹嘴扭出一顆小圓球當鼻子，右手再左右各扭一顆飽滿氣泡並對折鎖成臉頰。',
         segments: [
           { type: 'seg', p1: [0, 1.9, 0.65], p2: [0, 1.9, 0.15], r: 0.26 },
           { type: 'seg', p1: [-0.6, 1.9, 0], p2: [0, 1.9, 0.15], r: 0.3 },
@@ -275,11 +279,13 @@ export const BALLOON_PRESETS = [
     id: 'giraffe',
     name: '長頸鹿',
     icon: 'fa-crown',
-    defaultColor: '#facc15',
+    balloonCount: 1,
+    balloonNote: '1 條綠色氣球即可完成',
+    defaultColor: '#34d399',
     steps: [
       {
         title: '1. 頭部與小鹿角',
-        desc: '扭出長頸鹿的長鼻子與一對小巧的雙耳鹿角，保留較長氣球段準備做長脖子。',
+        desc: '【第 1 條氣球】左手固定鼻子段，右手連扭兩顆小氣泡並一起轉 3 圈鎖成可愛小鹿角。',
         segments: [
           { type: 'seg', p1: [-1.8, 3.0, 0], p2: [-1.0, 3.0, 0], r: 0.25 },
           { type: 'seg', p1: [-1.0, 3.0, 0], p2: [-0.9, 3.65, 0.22], r: 0.2 },
@@ -331,11 +337,13 @@ export const BALLOON_PRESETS = [
     id: 'sword',
     name: '海盜寶劍',
     icon: 'fa-shield-halved',
-    defaultColor: '#38bdf8',
+    balloonCount: 1,
+    balloonNote: '1 條綠色氣球即可完成',
+    defaultColor: '#34d399',
     steps: [
       {
         title: '1. 幾乎全滿充氣',
-        desc: '將 260Q 氣球充氣至尾端僅留 2 公分，作為筆直挺立的寶劍長劍身。',
+        desc: '【第 1 條氣球】充氣至尾端僅留 2 公分，雙手輕揉氣球使氣壓均勻，準備折出筆直劍身。',
         segments: [
           { type: 'seg', p1: [0, 0.6, 0], p2: [0, 3.4, 0], r: 0.25 }
         ]
@@ -365,11 +373,13 @@ export const BALLOON_PRESETS = [
     id: 'flower',
     name: '五瓣花朵',
     icon: 'fa-fan',
+    balloonCount: 3,
+    balloonNote: '需 3 條氣球：主色花瓣 ＋ 黃色花心 ＋ 綠色花莖',
     defaultColor: '#a855f7',
     steps: [
       {
         title: '1. 折出第一與第二花瓣',
-        desc: '將氣球首尾打結成大圓環後對分扭轉，做出對稱的兩片花瓣環。',
+        desc: '【第 1 條氣球（紫色）】首尾打結成大圓環後對分捏住，右手順時針轉 3 圈鎖出對稱兩片花瓣。',
         segments: [
           { type: 'loop', center: [0, 2.35, 0], normal: [0, 0, 1], loopR: 0.55, tubeR: 0.22 },
           { type: 'loop', center: [0.68, 1.85, 0], normal: [0, 0, 1], loopR: 0.55, tubeR: 0.22 }
@@ -387,8 +397,8 @@ export const BALLOON_PRESETS = [
         ]
       },
       {
-        title: '3. 搭配花心與翠綠花莖',
-        desc: '取第二條綠色氣球，頂端做一顆球穿過花心卡住，下方折出雙葉片花莖即完成！',
+        title: '3. 搭配第 2 條花心與第 3 條花莖',
+        desc: '【需第 2 條黃色氣球 ＋ 第 3 條綠色氣球】黃色氣球頂端扭一顆圓球穿過花心卡住；再取綠色氣球接續折出雙葉片花莖即完成！',
         segments: [
           { type: 'loop', center: [0, 2.35, 0], normal: [0, 0, 1], loopR: 0.55, tubeR: 0.22 },
           { type: 'loop', center: [0.68, 1.85, 0], normal: [0, 0, 1], loopR: 0.55, tubeR: 0.22 },
@@ -407,11 +417,13 @@ export const BALLOON_PRESETS = [
     id: 'heart',
     name: '立體愛心',
     icon: 'fa-heart',
-    defaultColor: '#ef4444',
+    balloonCount: 1,
+    balloonNote: '1 條綠色氣球即可完成',
+    defaultColor: '#34d399',
     steps: [
       {
         title: '1. 塑造心型左右雙弧',
-        desc: '將氣球首尾打結成大圈，用手輕揉氣球使曲線柔順，於中央頂端下壓折出愛心凹槽。',
+        desc: '【第 1 條氣球】首尾打結成大圈，雙手輕揉彎折出柔和弧線，於中央頂端下壓捏出愛心凹槽。',
         segments: [
           { type: 'seg', p1: [0, -0.25, 0], p2: [-1.15, 1.05, 0], r: 0.26 },
           { type: 'seg', p1: [-1.15, 1.05, 0], p2: [-0.75, 2.05, 0], r: 0.26 },
@@ -444,21 +456,25 @@ export function buildInteractiveBalloonChain(
   twistPercent,
   hexColor,
   materialType,
-  wireframe = false
+  wireframe = false,
+  chainIndex = 0,
+  isActiveChain = true,
+  originArr = [-2.6, 1.15, 0]
 ) {
   const rootGroup = new THREE.Group();
   const baseMat = createBalloonMaterial(hexColor, materialType, wireframe);
   const clickableMeshes = [];
+  let dragHandleMesh = null;
 
-  // 整個長條氣球的起始位置（置中於工作台上方）
+  // 該條長條氣球的起始位置
   const startOrigin = new THREE.Group();
-  startOrigin.position.set(-2.6, 1.15, 0);
+  startOrigin.position.set(...originArr);
   rootGroup.add(startOrigin);
 
   let currentParent = startOrigin;
 
   segments.forEach((seg, idx) => {
-    const isSelected = idx === activeIndex;
+    const isSelected = isActiveChain && idx === activeIndex;
     const jointGroup = new THREE.Group();
 
     // 套用該節相對於上一節的彎折與軸向扭轉 (Pitch: Z軸上下折, Yaw: Y軸左右折, Roll: X軸扭轉)
@@ -491,6 +507,7 @@ export function buildInteractiveBalloonChain(
     capsuleMesh.castShadow = true;
     capsuleMesh.receiveShadow = true;
     capsuleMesh.userData = {
+      chainIndex,
       segmentIndex: idx,
       segLength: len
     };
@@ -524,7 +541,7 @@ export function buildInteractiveBalloonChain(
       jointGroup.add(tail);
     }
 
-    // 若是目前選中的節段：顯示「關節發光環」與「扭轉分段預覽環」
+    // 若是目前選中的節段：顯示「關節發光環」、「扭轉切割環」與「3D 直接拖曳彎折球手把」
     if (isSelected) {
       // 青色關節環 (標示旋轉支點)
       const jointRingGeo = new THREE.TorusGeometry(r * 1.18, 0.025, 12, 32);
@@ -542,6 +559,14 @@ export function buildInteractiveBalloonChain(
       const cutRing = new THREE.Mesh(cutRingGeo, cutRingMat);
       cutRing.position.set(cutX, 0, 0);
       jointGroup.add(cutRing);
+
+      // 黃色 3D 直接拖曳彎折球手把 (置於該節末端外側)
+      const handleGeo = new THREE.SphereGeometry(r * 0.56, 18, 18);
+      const handleMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+      dragHandleMesh = new THREE.Mesh(handleGeo, handleMat);
+      dragHandleMesh.position.set(len, 0, 0);
+      dragHandleMesh.userData = { isDragHandle: true, chainIndex, segmentIndex: idx };
+      jointGroup.add(dragHandleMesh);
     }
 
     // 下一節的起點掛載於本節末端 (len, 0, 0)
@@ -551,6 +576,6 @@ export function buildInteractiveBalloonChain(
     currentParent = nextAnchor;
   });
 
-  return { rootGroup, clickableMeshes };
+  return { rootGroup, clickableMeshes, dragHandleMesh };
 }
 

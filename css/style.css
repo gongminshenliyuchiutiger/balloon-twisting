@@ -82,36 +82,40 @@ html, body {
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px 8px 10px;
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
   background: var(--glass-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand-icon {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--accent-gradient);
   display: grid;
   place-items: center;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   color: #fff;
   box-shadow: 0 4px 14px rgba(255, 77, 141, 0.45);
+  flex-shrink: 0;
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 .app-title {
-  font-size: 1.12rem;
+  font-size: 1.04rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   background: linear-gradient(90deg, #ffffff 0%, #e2e8f0 100%);
@@ -120,7 +124,7 @@ html, body {
 }
 
 .app-subtitle {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: var(--text-secondary);
   font-weight: 500;
 }
@@ -130,28 +134,32 @@ html, body {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 5px;
+  padding: 4px;
   background: var(--glass-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .mode-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+  gap: 6px;
+  padding: 7px 14px;
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: var(--transition-fast);
 }
 
@@ -170,27 +178,35 @@ html, body {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px;
+  gap: 4px;
+  padding: 4px 6px;
   background: var(--glass-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.header-actions::-webkit-scrollbar {
+  display: none;
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: 0.86rem;
   display: grid;
   place-items: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition: var(--transition-fast);
 }
 
@@ -295,6 +311,196 @@ html, body {
   opacity: 0;
   pointer-events: none;
   transform: translateY(-10px);
+}
+
+/* 更多專案與視圖下拉選單 */
+.more-menu-popover {
+  position: fixed;
+  top: 76px;
+  right: 20px;
+  width: 240px;
+  z-index: 46;
+  padding: 10px;
+  background: rgba(18, 22, 38, 0.92);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.more-menu-popover.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+}
+
+.menu-section-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 8px 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.menu-item i {
+  width: 16px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.menu-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.menu-item.active i {
+  color: var(--accent-secondary);
+}
+
+.menu-item.danger {
+  color: #fda4af;
+}
+
+.menu-item.danger i {
+  color: #f43f5e;
+}
+
+.menu-item.danger:hover {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fff;
+}
+
+.menu-status {
+  margin-left: auto;
+  font-size: 0.68rem;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+}
+
+.menu-item.active .menu-status {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+.menu-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+
+/* 360 錄影與多氣球列 */
+.btn-360 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.btn-360:hover {
+  background: rgba(56, 189, 248, 0.28);
+  color: #fff;
+}
+
+.balloon-chain-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.chain-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+
+.chain-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chain-tab .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.chain-tab.active {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: #fff;
+  color: #fff;
+}
+
+.btn-add-chain {
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-add-chain:hover {
+  background: rgba(52, 211, 153, 0.3);
+  color: #fff;
+}
+
+.length-card {
+  padding: 7px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
 }
 
 .capture-header {
@@ -1378,18 +1584,76 @@ input[type="range"]::-webkit-slider-thumb:hover {
   letter-spacing: 0.02em;
 }
 
-/* ==========================================================================
-   RWD 響應式設計 (平板與手機)
-   ========================================================================== */
-@media (max-width: 900px) {
-  .control-panel {
-    width: 280px;
-    top: 76px;
-    left: 14px;
-  }
+/* 單條綠色氣球 / 多條氣球註明徽章 */
+.balloon-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+}
 
+.balloon-count-badge.single {
+  background: rgba(52, 211, 153, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+.balloon-count-badge.multi {
+  background: rgba(251, 146, 60, 0.18);
+  color: #fdba74;
+  border: 1px solid rgba(251, 146, 60, 0.42);
+}
+
+.preset-balloon-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.preset-balloon-note.single {
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: #6ee7b7;
+}
+
+.preset-balloon-note.multi {
+  background: rgba(251, 146, 60, 0.14);
+  border: 1px solid rgba(251, 146, 60, 0.35);
+  color: #fed7aa;
+}
+
+/* ==========================================================================
+   RWD 響應式設計 (中等桌面 / 平板 / 手機)
+   ========================================================================== */
+@media (max-width: 1180px) {
   .app-subtitle {
     display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .app-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header-actions {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .control-panel {
+    width: 280px;
+    left: 14px;
   }
 }
 
@@ -1439,7 +1703,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
     flex-shrink: 0;
   }
 
-  .capture-popover {
+  .capture-popover,
+  .more-menu-popover {
     top: 108px;
     right: 10px;
     left: 10px;

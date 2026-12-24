@@ -9,6 +9,8 @@ class SoundEngine {
     this.bgmGain = null;
     this.sfxGain = null;
     this.enabled = true;
+    this.bgmEnabled = true;
+    this.sfxEnabled = true;
     this.bgmTimer = null;
     this.stepIndex = 0;
 
@@ -52,12 +54,12 @@ class SoundEngine {
   }
 
   startBGM() {
-    if (!this.enabled || this.bgmTimer) return;
+    if (!this.bgmEnabled || this.bgmTimer) return;
     if (!this.ensureContext()) return;
 
     const tempoMs = 260;
     this.bgmTimer = setInterval(() => {
-      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      if (!this.bgmEnabled || !this.ctx || this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
       const idx = this.stepIndex % this.melodyNotes.length;
 
@@ -108,23 +110,36 @@ class SoundEngine {
     }
   }
 
-  setEnabled(enabled) {
-    this.enabled = enabled;
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(enabled ? 0.85 : 0, this.ctx.currentTime, 0.05);
+  setBgmEnabled(val) {
+    this.bgmEnabled = val;
+    if (this.bgmGain && this.ctx) {
+      this.bgmGain.gain.setTargetAtTime(val ? 0.22 : 0, this.ctx.currentTime, 0.05);
     }
-    if (enabled) {
+    if (val) {
       this.startBGM();
     } else {
       this.stopBGM();
     }
   }
 
+  setSfxEnabled(val) {
+    this.sfxEnabled = val;
+    if (this.sfxGain && this.ctx) {
+      this.sfxGain.gain.setTargetAtTime(val ? 0.9 : 0, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  setEnabled(enabled) {
+    this.enabled = enabled;
+    this.setBgmEnabled(enabled);
+    this.setSfxEnabled(enabled);
+  }
+
   /**
    * 氣球橡膠扭轉摩擦聲 (Squeak)
    */
   playTwistSqueak() {
-    if (!this.enabled || !this.ensureContext()) return;
+    if (!this.sfxEnabled || !this.ensureContext()) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -148,7 +163,7 @@ class SoundEngine {
    * 折彎與選取輕快彈跳音 (Blip)
    */
   playBendBlip(pitchRatio = 1) {
-    if (!this.enabled || !this.ensureContext()) return;
+    if (!this.sfxEnabled || !this.ensureContext()) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -171,7 +186,7 @@ class SoundEngine {
    * 相機快門聲 (Shutter)
    */
   playShutter() {
-    if (!this.enabled || !this.ensureContext()) return;
+    if (!this.sfxEnabled || !this.ensureContext()) return;
     const now = this.ctx.currentTime;
     const bufferSize = this.ctx.sampleRate * 0.07;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
@@ -199,7 +214,7 @@ class SoundEngine {
    * 氣球爆裂震撼音效 (Pop!)
    */
   playBalloonPop() {
-    if (!this.enabled || !this.ensureContext()) return;
+    if (!this.sfxEnabled || !this.ensureContext()) return;
     const now = this.ctx.currentTime;
 
     // 1. 高壓白噪音衝擊波

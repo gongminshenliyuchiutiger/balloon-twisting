@@ -61,7 +61,7 @@
       </button>
     </nav>
 
-    <!-- 右側視角與工具按鈕 -->
+    <!-- 右側精簡核心工具按鈕 + 更多選單 -->
     <div class="header-actions">
       <button type="button" id="btn-undo" class="icon-btn" title="復原 (Ctrl+Z)" disabled>
         <i class="fa-solid fa-rotate-left"></i>
@@ -73,37 +73,65 @@
       <button type="button" id="btn-toggle-capture" class="icon-btn" title="拍照與錄影工作室" aria-expanded="false">
         <i class="fa-solid fa-camera"></i>
       </button>
-      <button type="button" id="btn-export-json" class="icon-btn" title="匯出 JSON 專案檔">
-        <i class="fa-solid fa-file-export"></i>
-      </button>
-      <button type="button" id="btn-import-json" class="icon-btn" title="匯入 JSON 專案檔">
-        <i class="fa-solid fa-file-import"></i>
-      </button>
-      <input type="file" id="json-file-input" accept=".json,application/json" hidden>
-      <span class="header-divider" aria-hidden="true"></span>
-      <button type="button" id="btn-auto-rotate" class="icon-btn" title="自動旋轉視角" aria-pressed="false">
-        <i class="fa-solid fa-rotate"></i>
-      </button>
-      <button type="button" id="btn-sound" class="icon-btn active" title="物理音效 (摩擦/爆破)" aria-pressed="true">
-        <i class="fa-solid fa-volume-high"></i>
-      </button>
       <button type="button" id="btn-hands" class="icon-btn active" title="3D 雙手教學示範" aria-pressed="true">
         <i class="fa-solid fa-hands"></i>
       </button>
-      <button type="button" id="btn-wireframe" class="icon-btn" title="結構線框檢視" aria-pressed="false">
-        <i class="fa-solid fa-cubes"></i>
+      <button type="button" id="btn-more-menu" class="icon-btn" title="專案、音效與視圖選單" aria-expanded="false">
+        <i class="fa-solid fa-ellipsis-vertical"></i>
       </button>
-      <button type="button" id="btn-reset-camera" class="icon-btn" title="重置 3D 視角">
-        <i class="fa-solid fa-crosshairs"></i>
-      </button>
-      <button type="button" id="btn-reset-all" class="icon-btn danger-hover" title="一鍵刪除全部設定">
-        <i class="fa-solid fa-trash-can"></i>
-      </button>
+      <input type="file" id="json-file-input" accept=".json,application/json" hidden>
       <button type="button" id="btn-toggle-panel" class="icon-btn mobile-only" title="開啟控制面板" aria-expanded="true">
         <i class="fa-solid fa-sliders"></i>
       </button>
     </div>
   </header>
+
+  <!-- 更多專案、音效與視圖設定下拉選單 -->
+  <div id="more-menu-popover" class="more-menu-popover hidden" role="menu" aria-label="專案、音效與視圖設定">
+    <div class="menu-section-label">聲音設定</div>
+    <button type="button" id="btn-bgm-toggle" class="menu-item active" aria-pressed="true">
+      <i class="fa-solid fa-music"></i>
+      <span>背景音樂 (BGM)</span>
+      <span class="menu-status">開</span>
+    </button>
+    <button type="button" id="btn-sfx-toggle" class="menu-item active" aria-pressed="true">
+      <i class="fa-solid fa-volume-high"></i>
+      <span>物理音效 (SFX)</span>
+      <span class="menu-status">開</span>
+    </button>
+
+    <div class="menu-divider"></div>
+    <div class="menu-section-label">視圖檢視</div>
+    <button type="button" id="btn-auto-rotate" class="menu-item" aria-pressed="false">
+      <i class="fa-solid fa-rotate"></i>
+      <span>自動旋轉視角</span>
+      <span class="menu-status">關</span>
+    </button>
+    <button type="button" id="btn-wireframe" class="menu-item" aria-pressed="false">
+      <i class="fa-solid fa-cubes"></i>
+      <span>結構線框檢視</span>
+      <span class="menu-status">關</span>
+    </button>
+    <button type="button" id="btn-reset-camera" class="menu-item">
+      <i class="fa-solid fa-crosshairs"></i>
+      <span>重置 3D 視角</span>
+    </button>
+
+    <div class="menu-divider"></div>
+    <div class="menu-section-label">專案與重置</div>
+    <button type="button" id="btn-export-json" class="menu-item">
+      <i class="fa-solid fa-file-export"></i>
+      <span>匯出 JSON 專案檔</span>
+    </button>
+    <button type="button" id="btn-import-json" class="menu-item">
+      <i class="fa-solid fa-file-import"></i>
+      <span>匯入 JSON 專案檔</span>
+    </button>
+    <button type="button" id="btn-reset-all" class="menu-item danger">
+      <i class="fa-solid fa-trash-can"></i>
+      <span>一鍵刪除全部設定</span>
+    </button>
+  </div>
 
   <!-- 拍照與錄影設定浮動視窗 -->
   <div id="capture-popover" class="capture-popover hidden" role="dialog" aria-label="拍照與錄影設定">
@@ -154,6 +182,11 @@
       </button>
     </div>
 
+    <button type="button" id="btn-record-360" class="btn-360">
+      <i class="fa-solid fa-street-view"></i>
+      <span>一鍵錄製 360° 旋轉展示短片</span>
+    </button>
+
     <div id="record-status" class="record-status hidden">
       <span class="rec-dot"></span>
       <span>錄影中 <strong id="record-timer">00:00</strong></span>
@@ -182,6 +215,9 @@
         <h2><i class="fa-solid fa-list-ol"></i> 折氣球步驟詳解</h2>
         <span class="step-counter" id="step-badge">步驟 1 / 1</span>
       </div>
+      <div id="preset-balloon-note" class="preset-balloon-note single">
+        <span><i class="fa-solid fa-circle-info"></i> <span id="preset-balloon-note-text">1 條綠色氣球即可完成</span></span>
+      </div>
       <div class="step-info-card">
         <h3 id="step-title">準備 260Q 長條氣球</h3>
         <p id="step-desc">選擇一個經典造型，透過下方時間軸播放或單步查看 3D 扭轉過程。</p>
@@ -201,7 +237,25 @@
 
       <div class="hint-banner">
         <i class="fa-solid fa-hand-pointer"></i>
-        <span>直接點擊 3D 氣球可切換區段與扭轉位置</span>
+        <span>點擊氣球選段，或直接拖曳 3D 黃色手把球即時折彎</span>
+      </div>
+
+      <!-- 多條氣球切換與新增接續 -->
+      <div class="balloon-chain-bar">
+        <div class="chain-tabs" id="chain-tabs">
+          <!-- 由 JS 動態生成：氣球 1, 氣球 2... -->
+        </div>
+        <button type="button" id="btn-add-balloon" class="btn-add-chain" title="接續一條新氣球">
+          <i class="fa-solid fa-plus"></i> 接新氣球
+        </button>
+      </div>
+
+      <!-- 260Q 氣球總長守恆與預留尾巴條 -->
+      <div class="length-card" id="length-card">
+        <div class="pressure-header">
+          <span><i class="fa-solid fa-ruler"></i> 260Q 總長 120cm</span>
+          <strong id="tail-info-val">預留尾巴 20cm</strong>
+        </div>
       </div>
 
       <!-- 物理氣壓計與爆裂風險預警 -->

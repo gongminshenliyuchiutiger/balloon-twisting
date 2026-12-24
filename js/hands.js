@@ -118,7 +118,19 @@ export class HandDemoController {
     this.rightHand = createHandMesh('right');
     this.guideRing = createTwistGuideRing();
 
-    this.root.add(this.leftHand, this.rightHand, this.guideRing);
+    // 鎖結脈衝光圈 (標示兩顆氣泡捏在一起鎖結的關鍵位置)
+    const lockGeo = new THREE.RingGeometry(0.22, 0.34, 32);
+    lockGeo.rotateY(Math.PI / 2);
+    this.lockPulseMat = new THREE.MeshBasicMaterial({
+      color: '#facc15',
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide
+    });
+    this.lockPulseRing = new THREE.Mesh(lockGeo, this.lockPulseMat);
+    this.lockPulseRing.visible = false;
+
+    this.root.add(this.leftHand, this.rightHand, this.guideRing, this.lockPulseRing);
     this.root.visible = false;
     this.scene.add(this.root);
 
@@ -161,6 +173,7 @@ export class HandDemoController {
     this.isPlaying = true;
     this.root.visible = true;
     this.guideRing.visible = actionType === 'twist';
+    this.lockPulseRing.visible = actionType === 'fold';
 
     // 將示範群組對齊氣球軸線 (+X 對齊 axisDir)
     this.root.position.copy(this.centerPos);
@@ -235,6 +248,13 @@ export class HandDemoController {
     // 旋轉方向指示環跟著同步轉動
     if (this.guideRing.visible) {
       this.guideRing.rotation.x = twistAngle;
+    }
+
+    // 鎖結脈衝光圈呼吸擴散效果
+    if (this.lockPulseRing.visible) {
+      const pulse = 1 + Math.sin(t * Math.PI * 6) * 0.35;
+      this.lockPulseRing.scale.setScalar(pulse);
+      this.lockPulseMat.opacity = 0.45 + 0.5 * Math.abs(Math.cos(t * Math.PI * 4));
     }
 
     if (t >= 1) {
