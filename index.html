@@ -84,6 +84,12 @@
       <button type="button" id="btn-auto-rotate" class="icon-btn" title="自動旋轉視角" aria-pressed="false">
         <i class="fa-solid fa-rotate"></i>
       </button>
+      <button type="button" id="btn-sound" class="icon-btn active" title="物理音效 (摩擦/爆破)" aria-pressed="true">
+        <i class="fa-solid fa-volume-high"></i>
+      </button>
+      <button type="button" id="btn-hands" class="icon-btn active" title="3D 雙手教學示範" aria-pressed="true">
+        <i class="fa-solid fa-hands"></i>
+      </button>
       <button type="button" id="btn-wireframe" class="icon-btn" title="結構線框檢視" aria-pressed="false">
         <i class="fa-solid fa-cubes"></i>
       </button>
@@ -179,6 +185,10 @@
       <div class="step-info-card">
         <h3 id="step-title">準備 260Q 長條氣球</h3>
         <p id="step-desc">選擇一個經典造型，透過下方時間軸播放或單步查看 3D 扭轉過程。</p>
+        <button type="button" id="btn-demo-hands" class="btn-demo-hands">
+          <i class="fa-solid fa-hands"></i>
+          <span>重播此步驟雙手示範</span>
+        </button>
       </div>
     </section>
 
@@ -192,6 +202,17 @@
       <div class="hint-banner">
         <i class="fa-solid fa-hand-pointer"></i>
         <span>直接點擊 3D 氣球可切換區段與扭轉位置</span>
+      </div>
+
+      <!-- 物理氣壓計與爆裂風險預警 -->
+      <div class="pressure-card" id="pressure-card">
+        <div class="pressure-header">
+          <span><i class="fa-solid fa-gauge-high"></i> 內部氣壓應力</span>
+          <strong id="pressure-val">18% (安全)</strong>
+        </div>
+        <div class="pressure-bar-bg">
+          <div class="pressure-bar-fill" id="pressure-bar-fill" style="width: 18%;"></div>
+        </div>
       </div>
 
       <!-- 選擇目前要操作的區段 -->
@@ -349,6 +370,25 @@
 
   <!-- 操作提示 Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- 氣球爆裂後的快速恢復橫幅 -->
+  <div id="popped-banner" class="popped-banner hidden" role="alert">
+    <div class="popped-text">
+      <i class="fa-solid fa-burst"></i>
+      <div>
+        <strong>氣球氣壓過高爆裂了！</strong>
+        <span>過度扭轉或累積太多急折會導致橡膠破裂</span>
+      </div>
+    </div>
+    <div class="popped-actions">
+      <button type="button" id="btn-pop-undo" class="btn-secondary">
+        <i class="fa-solid fa-rotate-left"></i> 退回一步
+      </button>
+      <button type="button" id="btn-pop-reinflate" class="btn-primary">
+        <i class="fa-solid fa-wind"></i> 重新充氣
+      </button>
+    </div>
+  </div>
 
   <!-- 互動式吉祥物 (預設左下角，可自由拖曳，Hover 霓虹發光與抖動) -->
   <div id="mascot-widget" class="mascot-widget" title="拖曳移動吉祥物" role="img" aria-label="互動式吉祥物">

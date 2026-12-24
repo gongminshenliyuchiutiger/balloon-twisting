@@ -9,6 +9,9 @@ import {
   buildInteractiveBalloonChain
 } from './balloons.js';
 import { initMascotDrag } from './mascot.js';
+import { soundEngine } from './audio.js';
+import { calculateBalloonPressure, BurstParticleSystem } from './physics.js';
+import { HandDemoController } from './hands.js';
 
 // ============================================================================
 // 全域狀態管理
@@ -29,7 +32,9 @@ const state = {
   ],
   activeSegIndex: 0,
   twistPercent: 50,
-  clickableMeshes: []
+  clickableMeshes: [],
+  pressure: 15,
+  isPopped: false
 };
 
 // ============================================================================
@@ -48,7 +53,7 @@ camera.position.set(0.4, 2.3, 6.2);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 640 ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -104,9 +109,11 @@ gridHelper.material.transparent = true;
 stageGroup.add(gridHelper);
 scene.add(stageGroup);
 
-// 氣球模型根節點
+// 氣球模型根節點與爆裂物理粒子系統、3D 雙手教學示範控制器
 const balloonRoot = new THREE.Group();
 scene.add(balloonRoot);
+const burstSystem = new BurstParticleSystem(scene, 48);
+const handDemo = new HandDemoController(scene);
 
 // 動畫彈性縮放目標值
 let targetBounceScale = 1;
@@ -143,7 +150,7 @@ function renderCurrentScene(animateBounce = true) {
         balloonRoot.add(mesh);
       }
     });
-  } else {
+  } else if (!state.isPopped) {
     // 自由創作模式：一整條可隨時決定扭轉位置與折疊的 3D 長條氣球
     const { rootGroup, clickableMeshes } = buildInteractiveBalloonChain(
       state.chainSegments,
@@ -155,6 +162,8 @@ function renderCurrentScene(animateBounce = true) {
     );
     state.clickableMeshes = clickableMeshes;
     balloonRoot.add(rootGroup);
+  } else {
+    state.clickableMeshes = [];
   }
 
   if (animateBounce) {
@@ -247,6 +256,27 @@ function stopAutoPlay() {
   playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
 }
 
+function triggerPresetStepHandDemo() {
+  if (state.mode !== 'preset') return;
+  const preset = BALLOON_PRESETS.find((p) => p.id === state.activePresetId) || BALLOON_PRESETS[0];
+  const step = preset.steps[state.currentStepIndex];
+  if (!step || !step.segments || step.segments.length === 0) return;
+
+  const targetSeg = step.segments[step.segments.length - 1];
+  if (targetSeg.type === 'loop') {
+    handDemo.playDemo(new THREE.Vector3(...targetSeg.center), new THREE.Vector3(1, 0, 0), 'fold');
+    soundEngine.playTwistSqueak();
+  } else {
+    const p1 = new THREE.Vector3(...targetSeg.p1);
+    const p2 = new THREE.Vector3(...targetSeg.p2);
+    const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+    const dir = new THREE.Vector3().subVectors(p2, p1).normalize();
+    const action = state.currentStepIndex === 0 ? 'inflate' : 'twist';
+    handDemo.playDemo(mid, dir, action);
+    if (action === 'twist') soundEngine.playTwistSqueak();
+  }
+}
+
 function toggleAutoPlay() {
   if (state.isPlaying) {
     stopAutoPlay();
@@ -258,6 +288,7 @@ function toggleAutoPlay() {
     state.currentStepIndex = 0;
     updateStepInfoUI();
     renderCurrentScene(true);
+    triggerPresetStepHandDemo();
   }
 
   state.isPlaying = true;
@@ -268,11 +299,12 @@ function toggleAutoPlay() {
       state.currentStepIndex += 1;
       updateStepInfoUI();
       renderCurrentScene(true);
+      triggerPresetStepHandDemo();
     } else {
       stopAutoPlay();
       showToast(`「${preset.name}」步驟演示完畢`);
     }
-  }, 1600);
+  }, 1900);
 }
 
 document.getElementById('btn-prev-step').addEventListener('click', () => {
@@ -281,6 +313,7 @@ document.getElementById('btn-prev-step').addEventListener('click', () => {
     state.currentStepIndex -= 1;
     updateStepInfoUI();
     renderCurrentScene(true);
+    triggerPresetStepHandDemo();
   }
 });
 
@@ -291,7 +324,12 @@ document.getElementById('btn-next-step').addEventListener('click', () => {
     state.currentStepIndex += 1;
     updateStepInfoUI();
     renderCurrentScene(true);
+    triggerPresetStepHandDemo();
   }
+});
+
+document.getElementById('btn-demo-hands').addEventListener('click', () => {
+  triggerPresetStepHandDemo();
 });
 
 playPauseBtn.addEventListener('click', toggleAutoPlay);
@@ -425,7 +463,75 @@ function syncCustomPanelUI() {
   document.getElementById('val-pitch').textContent = `${activeSeg.pitch}°`;
   document.getElementById('val-yaw').textContent = `${activeSeg.yaw}°`;
   document.getElementById('val-roll').textContent = `${activeSeg.roll}°`;
+
+  updatePressurePhysics(false);
 }
+
+// ============================================================================
+// 氣球物理氣壓計算與爆裂模擬
+// ============================================================================
+const pressureCardEl = document.getElementById('pressure-card');
+const pressureValEl = document.getElementById('pressure-val');
+const pressureBarFillEl = document.getElementById('pressure-bar-fill');
+const poppedBannerEl = document.getElementById('popped-banner');
+
+function updatePressurePhysics(allowPop = true) {
+  const pressure = calculateBalloonPressure(state.chainSegments);
+  state.pressure = pressure;
+
+  const clampedPct = Math.min(100, pressure);
+  pressureBarFillEl.style.width = `${clampedPct}%`;
+
+  pressureCardEl.classList.remove('warning', 'danger');
+  if (pressure >= 100) {
+    pressureCardEl.classList.add('danger');
+    pressureValEl.textContent = `100% (臨界爆裂!)`;
+    if (allowPop && !state.isPopped && state.mode === 'custom') {
+      triggerBalloonPop();
+    }
+  } else if (pressure >= 75) {
+    pressureCardEl.classList.add('danger');
+    pressureValEl.textContent = `${pressure}% (極度危險)`;
+  } else if (pressure >= 55) {
+    pressureCardEl.classList.add('warning');
+    pressureValEl.textContent = `${pressure}% (緊繃注意)`;
+  } else {
+    pressureValEl.textContent = `${pressure}% (安全)`;
+  }
+}
+
+function triggerBalloonPop() {
+  state.isPopped = true;
+  clearBalloonRoot();
+  state.clickableMeshes = [];
+
+  soundEngine.playBalloonPop();
+  burstSystem.trigger(new THREE.Vector3(0, 1.2, 0), state.selectedColor);
+  poppedBannerEl.classList.remove('hidden');
+  showToast('砰！氣球內部氣壓過高爆裂了！');
+}
+
+function clearPoppedState() {
+  state.isPopped = false;
+  poppedBannerEl.classList.add('hidden');
+}
+
+document.getElementById('btn-pop-undo').addEventListener('click', () => {
+  clearPoppedState();
+  undo();
+});
+
+document.getElementById('btn-pop-reinflate').addEventListener('click', () => {
+  pushHistory();
+  clearPoppedState();
+  state.chainSegments = [{ length: 5.2, radius: 0.25, pitch: 0, yaw: 0, roll: 0 }];
+  state.activeSegIndex = 0;
+  state.twistPercent = 50;
+  syncCustomPanelUI();
+  renderCurrentScene(true);
+  soundEngine.playBendBlip(1.2);
+  showToast('已重新充氣完整長條氣球');
+});
 
 // 扭轉位置滑桿即時移動預覽環
 twistPosInput.addEventListener('input', () => {
@@ -446,6 +552,7 @@ function handleJointSliderChange() {
   document.getElementById('val-yaw').textContent = `${activeSeg.yaw}°`;
   document.getElementById('val-roll').textContent = `${activeSeg.roll}°`;
   renderCurrentScene(false);
+  updatePressurePhysics(true);
 }
 
 pitchInput.addEventListener('pointerdown', pushHistory);
@@ -472,6 +579,8 @@ document.querySelectorAll('.quick-btn').forEach((btn) => {
     }
     syncCustomPanelUI();
     renderCurrentScene(false);
+    soundEngine.playBendBlip();
+    updatePressurePhysics(true);
   });
 });
 
@@ -506,7 +615,21 @@ document.getElementById('btn-twist-split').addEventListener('click', () => {
 
   syncCustomPanelUI();
   renderCurrentScene(true);
-  showToast(`已扭轉分出第 ${idx + 2} 段，可開始折彎旋轉！`);
+  soundEngine.playTwistSqueak();
+  updatePressurePhysics(true);
+  if (!state.isPopped) {
+    // 觸發雙手在該扭結處實際捏住旋轉的動畫
+    const jointMesh = state.clickableMeshes[idx + 1];
+    if (jointMesh && jointMesh.parent) {
+      const worldPos = new THREE.Vector3();
+      jointMesh.parent.getWorldPosition(worldPos);
+      const worldDir = new THREE.Vector3(1, 0, 0).applyQuaternion(
+        jointMesh.parent.getWorldQuaternion(new THREE.Quaternion())
+      );
+      handDemo.playDemo(worldPos, worldDir, 'twist');
+    }
+    showToast(`已扭轉分出第 ${idx + 2} 段，可開始折彎旋轉！`);
+  }
 });
 
 // 解開扭結 (與前一段合併)
@@ -527,12 +650,14 @@ document.getElementById('btn-merge-segment').addEventListener('click', () => {
 
   syncCustomPanelUI();
   renderCurrentScene(false);
+  soundEngine.playBendBlip(0.85);
   showToast('已解開該處扭結並合併氣球段');
 });
 
 // 重置為完整長氣球
 document.getElementById('btn-clear-custom').addEventListener('click', () => {
   pushHistory();
+  clearPoppedState();
   state.chainSegments = [
     { length: 5.2, radius: 0.25, pitch: 0, yaw: 0, roll: 0 }
   ];
@@ -699,6 +824,7 @@ function pushHistory() {
 function applySnapshot(snapJson) {
   const data = JSON.parse(snapJson);
   stopAutoPlay();
+  clearPoppedState();
 
   state.mode = data.mode;
   state.activePresetId = data.activePresetId;
@@ -960,6 +1086,7 @@ function drawCompositeFrame(targetCtx, targetW, targetH) {
 
 // 立即拍照 (PNG)
 document.getElementById('btn-snapshot').addEventListener('click', () => {
+  soundEngine.playShutter();
   const { w, h } = getTargetDimensions();
   const offCanvas = document.createElement('canvas');
   offCanvas.width = w;
@@ -1064,6 +1191,76 @@ btnRecordToggle.addEventListener('click', () => {
   }, 1000);
 });
 
+// ============================================================================
+// 音效與背景音樂控制 (使用者首次互動時自動喚醒 BGM)
+// ============================================================================
+const btnSound = document.getElementById('btn-sound');
+let bgmStarted = false;
+
+const wakeAudioOnFirstGesture = () => {
+  if (!bgmStarted && soundEngine.enabled) {
+    soundEngine.startBGM();
+    bgmStarted = true;
+  }
+  window.removeEventListener('pointerdown', wakeAudioOnFirstGesture);
+  window.removeEventListener('keydown', wakeAudioOnFirstGesture);
+};
+window.addEventListener('pointerdown', wakeAudioOnFirstGesture);
+window.addEventListener('keydown', wakeAudioOnFirstGesture);
+
+btnSound.addEventListener('click', () => {
+  const nextState = !soundEngine.enabled;
+  soundEngine.setEnabled(nextState);
+  btnSound.classList.toggle('active', nextState);
+  btnSound.setAttribute('aria-pressed', String(nextState));
+  btnSound.innerHTML = nextState
+    ? '<i class="fa-solid fa-volume-high"></i>'
+    : '<i class="fa-solid fa-volume-xmark"></i>';
+  showToast(nextState ? '已開啟背景音樂與物理音效' : '已靜音');
+});
+
+// 3D 雙手教學示範開關
+const btnHands = document.getElementById('btn-hands');
+btnHands.addEventListener('click', () => {
+  const nextState = !handDemo.enabled;
+  handDemo.setEnabled(nextState);
+  btnHands.classList.toggle('active', nextState);
+  btnHands.setAttribute('aria-pressed', String(nextState));
+  showToast(nextState ? '已開啟 3D 雙手教學示範' : '已關閉 3D 雙手示範');
+});
+
+// 覆寫原本 animate 以加入高效能粒子更新與高壓震顫特效
+const clock = new THREE.Clock();
+
+function enhancedAnimate() {
+  requestAnimationFrame(enhancedAnimate);
+  const dt = clock.getDelta();
+
+  // 彈性縮放補間
+  if (Math.abs(balloonRoot.scale.x - targetBounceScale) > 0.002) {
+    balloonRoot.scale.lerp(new THREE.Vector3(1, 1, 1), 0.14);
+  }
+
+  // 高壓緊繃震顫警告效果 (氣壓 >= 70% 時氣球微微震動)
+  if (state.mode === 'custom' && !state.isPopped && state.pressure >= 70) {
+    const intensity = ((state.pressure - 70) / 30) * 0.025;
+    balloonRoot.position.set(
+      (Math.random() - 0.5) * intensity,
+      (Math.random() - 0.5) * intensity,
+      (Math.random() - 0.5) * intensity
+    );
+  } else {
+    balloonRoot.position.set(0, 0, 0);
+  }
+
+  // 更新爆裂橡膠碎片物理模擬與 3D 雙手示範動畫
+  burstSystem.update(dt);
+  handDemo.update(dt);
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
 // 啟動初始化
 initPresetsUI();
 initColorSwatches();
@@ -1072,4 +1269,4 @@ syncCustomPanelUI();
 updateHistoryButtons();
 renderCurrentScene(true);
 initMascotDrag('mascot-widget');
-animate();
+enhancedAnimate();
