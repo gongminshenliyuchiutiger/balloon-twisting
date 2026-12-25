@@ -289,6 +289,11 @@ function updateStepInfoUI() {
   stepTitleEl.textContent = step.title;
   stepDescEl.textContent = step.desc;
 
+  const measureEl = document.getElementById('step-measure');
+  const tipEl = document.getElementById('step-tip');
+  if (measureEl) measureEl.textContent = step.measure || '依圖示比例扭轉';
+  if (tipEl) tipEl.textContent = step.tip || '慢慢扭轉 3 圈即可固定形狀';
+
   const noteEl = document.getElementById('preset-balloon-note');
   const noteTextEl = document.getElementById('preset-balloon-note-text');
   const isMulti = (preset.balloonCount || 1) > 1;
@@ -641,7 +646,7 @@ pitchInput.addEventListener('input', handleJointSliderChange);
 yawInput.addEventListener('input', handleJointSliderChange);
 rollInput.addEventListener('input', handleJointSliderChange);
 
-document.querySelectorAll('.quick-btn').forEach((btn) => {
+document.querySelectorAll('.quick-btn[data-bend]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const activeSeg = getActiveChain().segments[state.activeSegIndex];
     if (!activeSeg) return;
@@ -660,6 +665,115 @@ document.querySelectorAll('.quick-btn').forEach((btn) => {
     soundEngine.playBendBlip();
     updatePressurePhysics(true);
   });
+});
+
+// 真實工藝 1：相鄰 2 段折起來一起扭轉鎖結 (Lock Twist / 鎖耳結)
+document.getElementById('btn-lock-fold').addEventListener('click', () => {
+  const chain = getActiveChain();
+  if (chain.segments.length < 2) {
+    showToast('請先扭轉分出至少 2 段氣球，才能對折鎖結');
+    return;
+  }
+
+  pushHistory();
+  const idxA = Math.min(state.activeSegIndex, chain.segments.length - 2);
+  const segA = chain.segments[idxA];
+  const segB = chain.segments[idxA + 1];
+
+  // 將兩段對折靠攏形成鎖耳/鎖腳圈，並一起扭轉
+  segA.pitch = 72;
+  segA.yaw = 18;
+  segB.pitch = -148;
+  segB.yaw = -18;
+  segB.roll = (segB.roll + 120) % 180;
+
+  syncCustomPanelUI();
+  renderCurrentScene(true);
+  soundEngine.playTwistSqueak();
+  updatePressurePhysics(true);
+
+  if (!state.isPopped) {
+    const meshA = state.clickableMeshes.find(
+      (m) => m.userData.chainIndex === state.activeChainIndex && m.userData.segmentIndex === idxA
+    );
+    if (meshA && meshA.parent) {
+      const worldPos = new THREE.Vector3();
+      meshA.parent.getWorldPosition(worldPos);
+      handDemo.playDemo(worldPos, new THREE.Vector3(1, 0, 0), 'fold');
+    }
+    showToast(`已將第 ${idxA + 1}、${idxA + 2} 段對折並一起扭轉鎖結！`);
+  }
+});
+
+// 真實工藝 2：2 個氣球段或 2 條氣球靠攏一起扭轉鎖合
+document.getElementById('btn-group-twist').addEventListener('click', () => {
+  if (state.balloonChains.length >= 2) {
+    pushHistory();
+    const activeChain = getActiveChain();
+    const targetChainIdx = state.activeChainIndex === 0 ? 1 : state.activeChainIndex - 1;
+    const targetChain = state.balloonChains[targetChainIdx];
+
+    // 找出目標氣球目前關節的世界座標，將活躍氣球靠攏交會並同步扭轉
+    const targetMesh = state.clickableMeshes.find(
+      (m) => m.userData.chainIndex === targetChainIdx && m.userData.segmentIndex === 0
+    );
+    if (targetMesh && targetMesh.parent) {
+      const p = new THREE.Vector3();
+      targetMesh.parent.getWorldPosition(p);
+      activeChain.origin = [p.x + 0.65, p.y, p.z];
+    } else {
+      activeChain.origin = [...targetChain.origin];
+    }
+
+    activeChain.segments[0].yaw = (activeChain.segments[0].yaw + 45) % 165;
+    activeChain.segments[0].roll = (activeChain.segments[0].roll + 90) % 180;
+    targetChain.segments[0].roll = (targetChain.segments[0].roll + 90) % 180;
+
+    syncCustomPanelUI();
+    renderCurrentScene(true);
+    soundEngine.playTwistSqueak();
+    updatePressurePhysics(true);
+
+    if (!state.isPopped) {
+      handDemo.playDemo(new THREE.Vector3(...activeChain.origin), new THREE.Vector3(1, 0, 0), 'twist');
+      showToast(`已將氣球 ${targetChainIdx + 1} 與氣球 ${state.activeChainIndex + 1} 靠攏一起扭轉！`);
+    }
+    return;
+  }
+
+  // 若僅單條氣球，將目前相鄰 2 段同步一起旋轉扭結
+  const chain = getActiveChain();
+  if (chain.segments.length < 2) {
+    showToast('請先分段或接續第 2 條氣球，才能 2 個一起扭轉');
+    return;
+  }
+
+  pushHistory();
+  const idxA = Math.min(state.activeSegIndex, chain.segments.length - 2);
+  const segA = chain.segments[idxA];
+  const segB = chain.segments[idxA + 1];
+
+  segA.yaw = Math.min(165, Math.max(-165, segA.yaw + 35));
+  segB.yaw = Math.min(165, Math.max(-165, segB.yaw - 35));
+  segA.roll = (segA.roll + 90) % 180;
+  segB.roll = (segB.roll + 90) % 180;
+
+  syncCustomPanelUI();
+  renderCurrentScene(true);
+  soundEngine.playTwistSqueak();
+  updatePressurePhysics(true);
+
+  if (!state.isPopped) {
+    const meshA = state.clickableMeshes.find(
+      (m) => m.userData.chainIndex === state.activeChainIndex && m.userData.segmentIndex === idxA
+    );
+    if (meshA && meshA.parent) {
+      const worldPos = new THREE.Vector3();
+      meshA.parent.getWorldPosition(worldPos);
+      handDemo.playDemo(worldPos, new THREE.Vector3(1, 0, 0), 'twist');
+    }
+    showToast(`已將第 ${idxA + 1}、${idxA + 2} 段同步一起扭轉！`);
+  }
 });
 
 document.getElementById('btn-twist-split').addEventListener('click', () => {
@@ -989,14 +1103,14 @@ btnSfxToggle.addEventListener('click', () => {
   showToast(next ? '已開啟物理音效 (SFX)' : '已關閉物理音效');
 });
 
-// 3D 雙手教學示範開關
+// 3D 扭轉方向指引環開關
 const btnHands = document.getElementById('btn-hands');
 btnHands.addEventListener('click', () => {
   const nextState = !handDemo.enabled;
   handDemo.setEnabled(nextState);
   btnHands.classList.toggle('active', nextState);
   btnHands.setAttribute('aria-pressed', String(nextState));
-  showToast(nextState ? '已開啟 3D 雙手教學示範' : '已關閉 3D 雙手示範');
+  showToast(nextState ? '已開啟 3D 旋轉方向指引環' : '已關閉 3D 旋轉指引環');
 });
 
 // 自動旋轉、線框、重置視角

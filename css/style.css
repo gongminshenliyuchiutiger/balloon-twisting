@@ -860,8 +860,42 @@ html, body {
 
 .step-info-card p {
   font-size: 0.78rem;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-secondary);
+}
+
+.step-measure-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  color: #fde047;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.step-tip-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 9px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.28);
+  color: #a7f3d0;
+  font-size: 0.73rem;
+  line-height: 1.45;
+}
+
+.step-tip-box i {
+  color: #34d399;
+  margin-top: 2px;
+  flex-shrink: 0;
 }
 
 .btn-demo-hands {

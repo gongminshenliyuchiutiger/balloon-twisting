@@ -73,8 +73,8 @@
       <button type="button" id="btn-toggle-capture" class="icon-btn" title="拍照與錄影工作室" aria-expanded="false">
         <i class="fa-solid fa-camera"></i>
       </button>
-      <button type="button" id="btn-hands" class="icon-btn active" title="3D 雙手教學示範" aria-pressed="true">
-        <i class="fa-solid fa-hands"></i>
+      <button type="button" id="btn-hands" class="icon-btn active" title="3D 扭轉方向指引環" aria-pressed="true">
+        <i class="fa-solid fa-compass"></i>
       </button>
       <button type="button" id="btn-more-menu" class="icon-btn" title="專案、音效與視圖選單" aria-expanded="false">
         <i class="fa-solid fa-ellipsis-vertical"></i>
@@ -219,11 +219,19 @@
         <span><i class="fa-solid fa-circle-info"></i> <span id="preset-balloon-note-text">1 條綠色氣球即可完成</span></span>
       </div>
       <div class="step-info-card">
-        <h3 id="step-title">準備 260Q 長條氣球</h3>
-        <p id="step-desc">選擇一個經典造型，透過下方時間軸播放或單步查看 3D 扭轉過程。</p>
+        <h3 id="step-title">1. 充氣與預留安全尾巴</h3>
+        <div class="step-measure-tag" id="step-measure-wrap">
+          <i class="fa-solid fa-ruler-horizontal"></i>
+          <span id="step-measure">尾端預留約 6 指寬 (10cm)</span>
+        </div>
+        <p id="step-desc">選擇一個經典造型，透過下方時間軸跟著步驟一步一步折氣球。</p>
+        <div class="step-tip-box" id="step-tip-wrap">
+          <i class="fa-solid fa-lightbulb"></i>
+          <span id="step-tip">打結前先輕輕放掉一點點氣，氣球會變軟更好打結！</span>
+        </div>
         <button type="button" id="btn-demo-hands" class="btn-demo-hands">
-          <i class="fa-solid fa-hands"></i>
-          <span>重播此步驟雙手示範</span>
+          <i class="fa-solid fa-compass"></i>
+          <span>重播此步驟旋轉指引</span>
         </button>
       </div>
     </section>
@@ -337,6 +345,22 @@
           </button>
           <button type="button" class="quick-btn" data-bend="straight">
             <i class="fa-solid fa-minus"></i> 拉直
+          </button>
+        </div>
+      </div>
+
+      <!-- C. 真實工藝：折起來一起扭轉 / 2個一起扭轉 -->
+      <div class="sub-card">
+        <div class="sub-card-title">
+          <span><i class="fa-solid fa-link"></i> 鎖結與一起扭轉</span>
+          <span class="joint-label">雙泡鎖合</span>
+        </div>
+        <div class="btn-sub-row">
+          <button type="button" id="btn-lock-fold" class="quick-btn lock-btn" title="將目前與下一段氣球對折並一起扭轉鎖結">
+            <i class="fa-solid fa-infinity"></i> 折起一起轉
+          </button>
+          <button type="button" id="btn-group-twist" class="quick-btn lock-btn" title="將兩條氣球或兩段扭結點靠攏一起旋轉鎖合">
+            <i class="fa-solid fa-object-group"></i> 2 個一起轉
           </button>
         </div>
       </div>
